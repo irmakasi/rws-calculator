@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RWS shelf-life calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical and quiet, a laboratory instrument, not a marketing page
+   IDEA: a stability-chamber report sheet: the test goes in, the shelf comes out
+   PICTURE: the live real-world estimate, large, with its factor bridge from test to shelf
+   COLOUR and TYPE: white paper, ink, prussian blue for the chain, one carmine accent for the answer; Literata
+   LAYOUT: ruled fieldsets on the left, the report sheet on the right and sticky; on phones the answer comes first */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1217);--paper:light-dark(#f6f7f9,#161b22);--ink:light-dark(#10131a,#e8eaef);--mute:light-dark(#555c69,#a3aab6);
+--rule:light-dark(#d9dde3,#2a313b);--blue:light-dark(#0b4f8a,#6aa8e0);--red:light-dark(#c1121f,#ff6b74);--blue-soft:light-dark(#dce8f4,#1d3550)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.05;margin:0 0 10px;font-weight:600;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:0 0 8px;font-weight:600}
+h3{font-size:16px;margin:22px 0 8px;font-weight:600}
+.head{display:flex;gap:24px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:18px}
+.lede{max-width:62ch;margin:0;color:var(--mute)}
+.langsel{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3vw,48px)}
+.inputs{grid-column:1;grid-row:1}
+.result{grid-column:2;grid-row:1;align-self:start;position:sticky;top:16px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:22px clamp(16px,2.4vw,28px)}
+fieldset{border:0;border-top:1px solid var(--rule);margin:0 0 8px;padding:16px 0 10px}
+legend{font-weight:600;font-size:18px;padding:0 8px 0 0}
+.sample{font-size:14px;color:var(--mute);margin:0 0 6px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px 16px;margin:10px 0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+input,select,textarea{font:16px/1.3 Literata,Georgia,serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:10px;min-height:44px;width:100%}
+textarea{min-height:110px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,.seg label:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.tu{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.seg label{display:flex;align-items:center;gap:6px;border:1px solid var(--rule);border-radius:4px;padding:8px 12px;min-height:44px;cursor:pointer;font-size:15px}
+.seg input{width:auto;min-height:0;margin:0;accent-color:var(--blue)}
+.seg label:has(input:checked){border-color:var(--blue);background:var(--blue-soft)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:15px;cursor:pointer}
+.chk input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--blue)}
+.note{font-size:14px;color:var(--mute);margin:6px 0}
+.r-label{margin:0;font-size:15px;color:var(--mute)}
+.big{margin:2px 0 0;font-size:clamp(44px,6vw,68px);line-height:1;font-weight:600;color:var(--red);font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:22px;color:var(--ink);font-weight:400}
+.r-sub{margin:6px 0 0;font-size:15px;font-variant-numeric:tabular-nums}
+.err{color:var(--red);font-weight:600}
+.bar-row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.2em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.track{height:14px;background:var(--rule);border-radius:2px;position:relative;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;background:var(--blue);opacity:.8}
+.bar-row.final .fill{background:var(--red);opacity:1}
+.bar-row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fac{color:var(--mute);font-size:13px}
+.tor .track{background:transparent;border-bottom:1px solid var(--rule);border-radius:0}
+.tor .span{position:absolute;top:2px;bottom:2px;background:var(--blue);opacity:.75;border-radius:2px}
+.tor .mid{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+.tor .v{width:auto}
+.gstat{font-size:14px;margin:6px 0 0;font-weight:600}
+.gstat.open{color:var(--red)}
+.contrib{background:var(--paper);border-top:1px solid var(--rule)}
+.contrib .wrap{max-width:900px}
+details{margin:12px 0;font-size:14px}
+summary{cursor:pointer;color:var(--blue);min-height:44px;display:flex;align-items:center}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+button{font:600 16px/1 Literata,Georgia,serif;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--blue)}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:12px;font-size:13px;white-space:pre}
+.foot{font-size:14px;color:var(--mute)}
+a{color:var(--blue);text-underline-offset:3px}
+.gwrap{max-width:900px}
+.how{padding-inline-start:1.4em;margin:0}.how li{margin:8px 0;font-variant-numeric:tabular-nums}.how li.res{font-weight:600;color:var(--red);list-style:none;margin-inline-start:-1.4em}
+.gl{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:12px 28px;margin:12px 0 0}.gl dt{font-weight:600}.gl dd{margin:0}
+@media(max-width:600px){.gl{grid-template-columns:minmax(0,1fr);gap:2px}.gl dd{margin-bottom:14px}}
+.picker{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 45%,transparent);display:grid;place-items:center;padding:16px;z-index:5}
+.picker[hidden]{display:none}
+.card{background:var(--bg);border-radius:8px;padding:28px;max-width:420px;width:100%;border:1px solid var(--rule)}
+.card .btns button{flex:1 1 140px}
+[hidden]{display:none!important}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+#cOk{font-weight:600;color:var(--blue)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.result{grid-column:1;grid-row:1;position:static}.inputs{grid-row:2}}
+@media(max-width:520px){.bar-row{grid-template-columns:minmax(0,1fr) 4.6em}.bar-row .track{grid-column:1/-1;grid-row:2}}
+@media(prefers-reduced-motion:no-preference){.fill,.span{transition:width .25s ease,left .25s ease}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <div class="wrap head">
+    <div><h1 data-i="app_title">RWS shelf-life calculator</h1><p class="lede" data-i="lede"></p><p class="lede"><a href="#glossary" data-i="gl_link"></a></p></div>
+    <label class="langsel"><span data-i="lang"></span><select id="lang"></select></label>
+  </div>
+</header>
+
+<main class="band" style="padding-top:28px"><div class="wrap grid">
+  <section class="result" aria-live="polite">
+    <p class="r-label" data-i="r_title"></p>
+    <p class="big"><span id="rNum">–</span> <small id="rUnit"></small></p>
+    <p class="r-sub" id="rDays"></p>
+    <p class="r-sub" id="rBand"></p>
+    <p class="r-sub"><a href="#how" data-i="how_link"></a></p>
+    <p class="r-sub err" id="rErr" hidden></p>
+    <h3 data-i="br_title"></h3>
+    <div id="bridge"></div>
+    <p class="note" id="mktLine"></p>
+    <h3 data-i="tor_title"></h3>
+    <div id="tornado" class="tor"></div>
+    <h3 data-i="g_title"></h3>
+    <label class="chk"><input type="checkbox" id="g1"><span data-i="g1"></span></label>
+    <label class="chk"><input type="checkbox" id="g2"><span data-i="g2"></span></label>
+    <label class="chk"><input type="checkbox" id="g3"><span data-i="g3"></span></label>
+    <p class="gstat" id="gStat"></p>
+  </section>
+
+  <form class="inputs" id="form" novalidate>
+    <p class="sample" data-i="sample"></p>
+    <fieldset>
+      <legend data-i="s1"></legend>
+      <div class="note" data-i="have"></div>
+      <div class="seg">
+        <label><input type="radio" name="mode" value="test" checked><span data-i="m_test"></span></label>
+        <label><input type="radio" name="mode" value="pred"><span data-i="m_pred"></span></label>
+      </div>
+      <div class="row">
+        <label class="f"><span id="tLabel"></span>
+          <span class="tu"><input id="tVal" type="number" min="0" step="any" value="8" inputmode="decimal">
+          <select id="tUnit"><option value="1" data-i="u_d"></option><option value="7" selected data-i="u_w"></option><option value="30.4375" data-i="u_m"></option></select></span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span data-i="T_test"></span><input id="Ttest" type="number" step="any" value="45" inputmode="decimal"></label>
+        <label class="f"><span data-i="T_label"></span><input id="Tlabel" type="number" step="any" value="25" inputmode="decimal"></label>
+      </div>
+      <div class="note" data-i="sens"></div>
+      <div class="seg">
+        <label><input type="radio" name="sens" value="ea" checked><span data-i="o_ea"></span></label>
+        <label><input type="radio" name="sens" value="q10"><span data-i="o_q10"></span></label>
+      </div>
+      <div class="row">
+        <label class="f" id="eaBox"><span data-i="ea"></span><input id="ea" type="number" min="1" step="any" value="80" inputmode="decimal"></label>
+        <label class="f" id="q10Box" hidden><span data-i="q10"></span><input id="q10" type="number" min="1.01" step="any" value="2" inputmode="decimal"><span class="note" id="q10Ea"></span></label>
+        <label class="f"><span data-i="ea_se"></span><input id="eaSe" type="number" min="0" step="any" value="10" inputmode="decimal"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i="s2"></legend>
+      <div class="seg">
+        <label><input type="radio" name="st" value="const"><span data-i="k_const"></span></label>
+        <label><input type="radio" name="st" value="profile" checked><span data-i="k_prof"></span></label>
+        <label><input type="radio" name="st" value="log"><span data-i="k_log"></span></label>
+      </div>
+      <div class="row" id="stConst" hidden>
+        <label class="f"><span data-i="T_store"></span><input id="Tconst" type="number" step="any" value="25" inputmode="decimal"></label>
+      </div>
+      <div id="stProf">
+        <div class="row">
+          <label class="f"><span data-i="p_mean"></span><input id="pMean" type="number" step="any" value="25" inputmode="decimal"></label>
+          <label class="f"><span data-i="p_season"></span><input id="pSeason" type="number" min="0" step="any" value="8" inputmode="decimal"></label>
+          <label class="f"><span data-i="p_daily"></span><input id="pDaily" type="number" min="0" step="any" value="5" inputmode="decimal"></label>
+        </div>
+        <div class="row">
+          <label class="f"><span data-i="p_hotd"></span><input id="pHotD" type="number" min="0" max="365" step="1" value="0" inputmode="numeric"></label>
+          <label class="f"><span data-i="p_hott"></span><input id="pHotT" type="number" step="any" value="45" inputmode="decimal"></label>
+        </div>
+      </div>
+      <div id="stLog" hidden>
+        <label class="f"><span data-i="log_hint"></span><textarea id="logTxt" spellcheck="false"></textarea></label>
+        <p class="note" id="logInfo"></p>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i="s3"></legend>
+      <label class="chk"><input type="checkbox" id="humOn"><span data-i="hum_on"></span></label>
+      <div class="row" id="humBox" hidden>
+        <label class="f"><span data-i="B"></span><input id="B" type="number" min="0" step="any" value="0.04" inputmode="decimal"></label>
+        <label class="f"><span data-i="rh_t"></span><input id="rhT" type="number" min="0" max="100" step="any" value="75" inputmode="decimal"></label>
+        <label class="f"><span data-i="rh_r"></span><input id="rhR" type="number" min="0" max="100" step="any" value="60" inputmode="decimal"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-i="s4"></legend>
+      <div class="row">
+        <label class="f"><span data-i="cat"></span><select id="cat"></select></label>
+        <label class="f"><span data-i="rwsf"></span><input id="rwsf" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
+      </div>
+      <p class="note" data-i="rwsf_note"></p>
+      <label class="chk"><input type="checkbox" id="hidOn"><span data-i="hid_on"></span></label>
+      <div id="hidBox" hidden>
+        <div class="row">
+          <label class="f"><span data-i="hid_share"></span><input id="hidShare" type="number" min="0" max="99" step="any" value="5" inputmode="decimal"></label>
+          <label class="f"><span data-i="hid_ea"></span><input id="hidEa" type="number" min="1" step="any" value="40" inputmode="decimal"></label>
+        </div>
+        <p class="note" data-i="hid_note"></p>
+      </div>
+    </fieldset>
+  </form>
+</div></main>
+
+<section class="band contrib">
+  <div class="wrap">
+    <h2 data-i="c_title"></h2>
+    <p data-i="c_lede"></p>
+    <div class="row">
+      <label class="f"><span data-i="c_obs"></span>
+        <span class="tu"><input id="cObs" type="number" min="0" step="any" inputmode="decimal">
+        <select id="cObsUnit"><option value="1" data-i="u_d"></option><option value="7" data-i="u_w"></option><option value="30.4375" selected data-i="u_m"></option></select></span>
+      </label>
+      <label class="f"><span data-i="c_q"></span><input id="cQ" type="text" maxlength="160"></label>
+    </div>
+    <div class="row">
+      <label class="f"><span data-i="c_temps"></span><input id="cTemps" type="text" maxlength="80"></label>
+      <label class="f"><span data-i="c_store"></span><input id="cStore" type="text" maxlength="160"></label>
+      <label class="f"><span data-i="c_pack"></span><input id="cPack" type="text" maxlength="80"></label>
+    </div>
+    <label class="f"><span data-i="c_notes"></span><textarea id="cNotes" maxlength="600"></textarea></label>
+    <label class="chk"><input type="checkbox" id="c1"><span data-i="c1"></span></label>
+    <label class="chk"><input type="checkbox" id="c2"><span data-i="c2"></span></label>
+    <details><summary data-i="c_priv"></summary><p id="privTxt" data-i="priv"></p></details>
+    <input id="cWeb" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
+    <div class="btns"><button type="button" id="cBtn" data-i="c_btn"></button></div>
+    <p class="err" id="cErr" hidden></p>
+    <p class="r-sub" id="cOk" hidden></p>
+    <p class="note" id="cId" hidden></p>
+    <div id="cOut" hidden>
+      <p class="r-sub" id="cRwsf"></p>
+      <pre id="cCsv"></pre>
+      <div class="btns"><button type="button" class="ghost" id="cCopy" data-i="c_copy"></button><button type="button" class="ghost" id="cDl" data-i="c_dl" hidden></button></div>
+      <p class="note" id="cSendNote" data-i="c_send"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="glossary"><div class="wrap gwrap">
+  <h2 id="how" data-i="how_title"></h2>
+  <ol id="howList" class="how"></ol>
+  <h2 data-i="gl_title" style="margin-top:36px"></h2>
+  <dl id="glList" class="gl"></dl>
+</div></section>
+
+<footer class="band foot"><div class="wrap"><p data-i="foot"></p></div></footer>
+
+<div class="picker" id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pickT">
+  <div class="card"><h2 id="pickT">Dil / Language</h2><div class="btns" id="pickBtns"></div></div>
+</div>
+
+<script>
+{
+const L = {
+en: {
+app_title:"RWS shelf-life calculator",
+lede:"Turn an accelerated (Arrhenius) shelf-life result into a real-world estimate, and see which stressor moves it most.",
+sample:"Sample values are filled in; replace them with your product's.",
+lang:"Language", pick_title:"Choose your language",
+s1:"1. Accelerated test", have:"What do you have?",
+m_test:"Time to the limit at the test temperature", m_pred:"Shelf life already extrapolated to the label temperature",
+t_val_test:"Time to reach the limit at the test temperature", t_val_pred:"Predicted shelf life at the label temperature",
+u_d:"days", u_w:"weeks", u_m:"months",
+T_test:"Test temperature (°C)", T_label:"Label storage temperature (°C)",
+sens:"Temperature sensitivity", o_ea:"Ea", o_q10:"Q10",
+ea:"Activation energy Ea (kJ/mol)", q10:"Q10 (around the label temperature)", ea_se:"Ea uncertainty ± (kJ/mol, 1 SD)", ea_from_q10:"= Ea {v} kJ/mol",
+s2:"2. Real storage temperature", k_const:"Constant", k_prof:"Typical year", k_log:"Logger data",
+T_store:"Storage temperature (°C)", p_mean:"Annual mean (°C)", p_season:"Seasonal swing ± (°C)", p_daily:"Daily swing ± (°C)",
+p_hotd:"Hot days per year (transport, shop window)", p_hott:"Daytime temperature on hot days (°C)",
+log_hint:"Paste one temperature (°C) per line, taken at equal time intervals.", log_n:"{n} readings, arithmetic mean {m} °C", log_none:"No valid readings yet.",
+s3:"3. Humidity (optional)", hum_on:"Include humidity (powders, tablets, open packs)", B:"Humidity sensitivity B (per % RH)", rh_t:"RH during the test (%)", rh_r:"Real RH (%)",
+s4:"4. Real-World Stressor Factor (RWSF)", cat:"Product category", rwsf:"RWSF",
+rwsf_note:"Category RWSF values are not calibrated yet, so the default is 1.00 (no correction). Enter your own if you have one.",
+hid_on:"What-if: a hidden low-Ea pathway", hid_share:"Its share of the rate at the test temperature (%)", hid_ea:"Its Ea (kJ/mol)",
+hid_note:"Upper estimate: assumes the test did not see this pathway at all.",
+r_title:"Real-world estimate", r_days:"{d} days", r_band:"90% range from the Ea uncertainty: {a} to {b} months",
+r_err:"The test temperature must be above the label temperature.",
+br_title:"From the accelerated result to the real world", br_aslt:"Accelerated prediction", br_T:"× Γ_T thermal history", br_H:"× Γ_H humidity", br_M:"× Γ_M hidden pathway", br_R:"× RWSF", br_real:"Real-world estimate",
+mkt:"Mean kinetic temperature {t} °C (arithmetic mean {m} °C)",
+tor_title:"What moves the result most", tor_ea:"Ea ± {d} kJ/mol", tor_mean:"Storage temperature ± 2 °C", tor_daily:"Daily swing ± 3 °C", tor_rh:"Real RH ± 10 points", tor_hid:"Hidden pathway share × 0 to × 2",
+g_title:"Before you trust the number",
+g1:"No test temperature crosses a transition of the product (melting, crystallisation, cloud point, glass transition, emulsion inversion).",
+g2:"At least three test temperatures, with Ea reported with its uncertainty.",
+g3:"GC-MS degradation profiles of accelerated and real-time samples were compared at the same level of change.",
+g_open:"{n} of 3 checks open: treat the estimate as indicative only.", g_ok:"All three checks passed.",
+c_title:"5. Contribute your data (anonymous)",
+c_lede:"Have you compared an accelerated prediction with what really happened on the shelf? One pair is one data point for calibrating RWSF by category. The calculator values above are included in your record.",
+c_obs:"Observed real-time shelf life", c_q:"Quality index and limit", c_temps:"Test temperatures used (°C)", c_store:"Real storage conditions (short)", c_pack:"Packaging", c_notes:"Notes (no formulations, no brand names)",
+c1:"This record contains no personal data, no formulation and no trade secret, and I am entitled to share it.",
+c2:"I give my explicit consent for this anonymous record to be stored and used, in aggregate form only, to calibrate and publish the RWS model.",
+c_priv:"Privacy notice (KVKK / GDPR)",
+priv:"What is collected: only the fields of this form and the calculator values above. No name, e-mail address, company name or IP address is requested or stored by this page. Purpose: calibrating the RWS model and publishing category-level results. Legal basis: your explicit consent (KVKK Art. 5(1); GDPR Art. 6(1)(a)). Storage: this page uploads nothing; you send the record yourself. The project keeps the dataset, and its future online database will be hosted in the EU. Retention: until the project ends or you withdraw consent. Your rights: access, correction, deletion and withdrawal of consent at any time, through the contact given in the article.",
+c_btn:"Prepare my record", c_need:"Please tick both boxes first.", c_obs_need:"Please enter the observed real-time shelf life.",
+c_copy:"Copy", c_copied:"Copied", c_dl:"Download CSV", c_rwsf_obs:"Observed RWSF for this pair: {v}",
+c_send:"Send this record to the address given in the article. This page does not upload anything on its own.",
+foot:"RWS relation: t_real = t_ASLT × Γ_T × Γ_H × RWSF (Γ_M is an optional what-if inside RWSF). Prototype, November 2026. Developed with Claude Opus 5.5. Estimates do not replace real-time stability data.",
+months:"months",
+cats:["Mayonnaise and emulsified sauces","Beverages and juices","Wine","Edible oils","Dry foods and snacks","Shampoo and body wash","Liquid detergent","Powder detergent","Surface cleaner","Fine fragrance","Fragrance or essential-oil raw material","Hookah molasses","Other"]
+},
+tr: {
+app_title:"RWS raf ömrü hesaplayıcısı",
+lede:"Hızlandırılmış (Arrhenius) raf ömrü sonucunu gerçek dünya tahminine çevirin ve sonucu en çok hangi stres etkeninin değiştirdiğini görün.",
+sample:"Örnek değerler girildi; kendi ürününüzün değerleriyle değiştirin.",
+lang:"Dil", pick_title:"Dilinizi seçin",
+s1:"1. Hızlandırılmış test", have:"Elinizde ne var?",
+m_test:"Test sıcaklığında limite ulaşma süresi", m_pred:"Etiket sıcaklığına zaten ekstrapole edilmiş raf ömrü",
+t_val_test:"Test sıcaklığında limite ulaşma süresi", t_val_pred:"Etiket sıcaklığında öngörülen raf ömrü",
+u_d:"gün", u_w:"hafta", u_m:"ay",
+T_test:"Test sıcaklığı (°C)", T_label:"Etiketteki depolama sıcaklığı (°C)",
+sens:"Sıcaklık duyarlılığı",
+ea:"Aktivasyon enerjisi Ea (kJ/mol)", q10:"Q10 (etiket sıcaklığı civarında)", ea_se:"Ea belirsizliği ± (kJ/mol, 1 SS)",
+s2:"2. Gerçek depolama sıcaklığı", k_const:"Sabit", k_prof:"Tipik bir yıl", k_log:"Kaydedici verisi",
+T_store:"Depolama sıcaklığı (°C)", p_mean:"Yıllık ortalama (°C)", p_season:"Mevsimsel dalgalanma ± (°C)", p_daily:"Günlük dalgalanma ± (°C)",
+p_hotd:"Yılda sıcak gün sayısı (taşıma, vitrin)", p_hott:"Sıcak günlerde gündüz sıcaklığı (°C)",
+log_hint:"Eşit zaman aralıklarıyla alınmış sıcaklıkları (°C) her satıra bir tane gelecek şekilde yapıştırın.", log_n:"{n} okuma, aritmetik ortalama {m} °C", log_none:"Henüz geçerli okuma yok.",
+s3:"3. Nem (isteğe bağlı)", hum_on:"Nemi dahil et (tozlar, tabletler, açık ambalajlar)", B:"Nem duyarlılığı B (% bağıl nem başına)", rh_t:"Test sırasındaki bağıl nem (%)", rh_r:"Gerçek bağıl nem (%)",
+s4:"4. Gerçek Dünya Stres Etkeni Faktörü (RWSF)", cat:"Ürün kategorisi",
+rwsf_note:"Kategori RWSF değerleri henüz kalibre edilmedi; bu yüzden varsayılan değer 1,00 (düzeltme yok). Elinizde bir değer varsa girin.",
+hid_on:"Ya olursa: gizli, düşük Ea'lı bir bozunma yolu", hid_share:"Test sıcaklığında hızdaki payı (%)", hid_ea:"Ea'sı (kJ/mol)",
+hid_note:"Üst tahmin: testin bu yolu hiç görmediğini varsayar.",
+r_title:"Gerçek dünya tahmini", r_days:"{d} gün", r_band:"Ea belirsizliğinden %90 aralık: {a} – {b} ay",
+r_err:"Test sıcaklığı etiket sıcaklığından yüksek olmalı.",
+br_title:"Hızlandırılmış sonuçtan gerçek dünyaya", br_aslt:"Hızlandırılmış tahmin", br_T:"× Γ_T sıcaklık geçmişi", br_H:"× Γ_H nem", br_M:"× Γ_M gizli yol", br_real:"Gerçek dünya tahmini",
+mkt:"Ortalama kinetik sıcaklık {t} °C (aritmetik ortalama {m} °C)",
+tor_title:"Sonucu en çok ne değiştiriyor?", tor_mean:"Depolama sıcaklığı ± 2 °C", tor_daily:"Günlük dalgalanma ± 3 °C", tor_rh:"Gerçek bağıl nem ± 10 puan", tor_hid:"Gizli yol payı × 0 ile × 2 arası",
+g_title:"Sayıya güvenmeden önce",
+g1:"Hiçbir test sıcaklığı ürünün bir geçişini aşmıyor (erime, kristalleşme, bulanma noktası, camsı geçiş, emülsiyon faz dönüşümü).",
+g2:"En az üç test sıcaklığı kullanıldı ve Ea belirsizliğiyle birlikte raporlandı.",
+g3:"Hızlandırılmış ve gerçek zamanlı numunelerin GC-MS bozunma profilleri aynı değişim düzeyinde karşılaştırıldı.",
+g_open:"3 kontrolden {n} tanesi açık: tahmini yalnızca yol gösterici kabul edin.", g_ok:"Üç kontrol de tamam.",
+c_title:"5. Verinizi paylaşın (anonim)",
+c_lede:"Bir hızlandırılmış tahmini rafta gerçekte olanla karşılaştırdınız mı? Her çift, RWSF'yi kategori bazında kalibre etmek için bir veri noktasıdır. Yukarıdaki hesaplayıcı değerleri kaydınıza eklenir.",
+c_obs:"Gözlenen gerçek zamanlı raf ömrü", c_q:"Kalite göstergesi ve limiti", c_temps:"Kullanılan test sıcaklıkları (°C)", c_store:"Gerçek depolama koşulları (kısaca)", c_pack:"Ambalaj", c_notes:"Notlar (formülasyon ve marka adı yazmayın)",
+c1:"Bu kayıt kişisel veri, formülasyon ya da ticari sır içermiyor ve paylaşma hakkına sahibim.",
+c2:"Bu anonim kaydın saklanmasına ve yalnızca toplu hâlde, RWS modelini kalibre etmek ve yayımlamak için kullanılmasına açık rıza veriyorum.",
+c_priv:"Aydınlatma metni (KVKK / GDPR)",
+priv:"Toplanan veriler: yalnızca bu formdaki alanlar ve yukarıdaki hesaplayıcı değerleri. Bu sayfa ad, e-posta adresi, şirket adı ya da IP adresi istemez ve saklamaz. Amaç: RWS modelini kalibre etmek ve kategori düzeyindeki sonuçları yayımlamak. Hukuki dayanak: açık rızanız (KVKK md. 5/1; GDPR md. 6(1)(a)). Saklama: bu sayfa hiçbir şey yüklemez; kaydı siz gönderirsiniz. Veri setini proje saklar; ileride kurulacak çevrim içi veritabanı AB'de barındırılacaktır. Saklama süresi: proje bitene ya da rızanızı geri çekene kadar. Haklarınız: makalede verilen iletişim adresi üzerinden dilediğiniz zaman erişim, düzeltme, silme ve rızanızı geri çekme.",
+c_btn:"Kaydımı hazırla", c_need:"Lütfen önce iki kutuyu da işaretleyin.", c_obs_need:"Lütfen gözlenen gerçek zamanlı raf ömrünü girin.",
+c_copy:"Kopyala", c_copied:"Kopyalandı", c_dl:"CSV indir", c_rwsf_obs:"Bu çift için gözlenen RWSF: {v}",
+c_send:"Bu kaydı makalede verilen adrese gönderin. Bu sayfa kendiliğinden hiçbir şey yüklemez.",
+foot:"RWS bağıntısı: t_gerçek = t_ASLT × Γ_T × Γ_H × RWSF (Γ_M, RWSF içindeki isteğe bağlı bir senaryodur). Prototip, Kasım 2026. Claude Opus 5.5 ile geliştirildi. Tahminler gerçek zamanlı stabilite verisinin yerini tutmaz.",
+months:"ay",
+cats:["Mayonez ve emülsiyon soslar","İçecekler ve meyve suları","Şarap","Yemeklik yağlar","Kuru gıdalar ve atıştırmalıklar","Şampuan ve duş jeli","Sıvı deterjan","Toz deterjan","Yüzey temizleyici","Parfüm","Esans ya da uçucu yağ hammaddesi","Nargile melası","Diğer"]
+},
+de: {
+app_title:"RWS-Haltbarkeitsrechner",
+lede:"Wandeln Sie ein beschleunigtes (Arrhenius-)Haltbarkeitsergebnis in eine Schätzung für die reale Welt um und sehen Sie, welcher Stressfaktor es am stärksten verschiebt.",
+sample:"Beispielwerte sind eingetragen; ersetzen Sie sie durch die Ihres Produkts.",
+lang:"Sprache", pick_title:"Sprache wählen",
+s1:"1. Beschleunigter Test", have:"Was liegt Ihnen vor?",
+m_test:"Zeit bis zum Grenzwert bei Testtemperatur", m_pred:"Bereits auf die Etikettentemperatur extrapolierte Haltbarkeit",
+t_val_test:"Zeit bis zum Grenzwert bei Testtemperatur", t_val_pred:"Vorhergesagte Haltbarkeit bei Etikettentemperatur",
+u_d:"Tage", u_w:"Wochen", u_m:"Monate",
+T_test:"Testtemperatur (°C)", T_label:"Lagertemperatur laut Etikett (°C)",
+sens:"Temperaturempfindlichkeit",
+ea:"Aktivierungsenergie Ea (kJ/mol)", q10:"Q10 (um die Etikettentemperatur)", ea_se:"Unsicherheit von Ea ± (kJ/mol, 1 SD)",
+s2:"2. Reale Lagertemperatur", k_const:"Konstant", k_prof:"Typisches Jahr", k_log:"Loggerdaten",
+T_store:"Lagertemperatur (°C)", p_mean:"Jahresmittel (°C)", p_season:"Jahreszeitliche Schwankung ± (°C)", p_daily:"Tägliche Schwankung ± (°C)",
+p_hotd:"Heiße Tage pro Jahr (Transport, Schaufenster)", p_hott:"Tagestemperatur an heißen Tagen (°C)",
+log_hint:"Fügen Sie eine Temperatur (°C) pro Zeile ein, in gleichen Zeitabständen gemessen.", log_n:"{n} Messwerte, arithmetisches Mittel {m} °C", log_none:"Noch keine gültigen Messwerte.",
+s3:"3. Feuchte (optional)", hum_on:"Feuchte berücksichtigen (Pulver, Tabletten, offene Packungen)", B:"Feuchteempfindlichkeit B (pro % r. F.)", rh_t:"Relative Feuchte im Test (%)", rh_r:"Reale relative Feuchte (%)",
+s4:"4. Real-World-Stressfaktor (RWSF)", cat:"Produktkategorie",
+rwsf_note:"RWSF-Werte je Kategorie sind noch nicht kalibriert; der Standardwert ist daher 1,00 (keine Korrektur). Tragen Sie einen eigenen Wert ein, falls vorhanden.",
+hid_on:"Was wäre wenn: ein verborgener Pfad mit niedriger Ea", hid_share:"Sein Anteil an der Rate bei Testtemperatur (%)", hid_ea:"Seine Ea (kJ/mol)",
+hid_note:"Obere Abschätzung: nimmt an, dass der Test diesen Pfad gar nicht erfasst hat.",
+r_title:"Schätzung für die reale Welt", r_days:"{d} Tage", r_band:"90-%-Bereich aus der Ea-Unsicherheit: {a} bis {b} Monate",
+r_err:"Die Testtemperatur muss über der Etikettentemperatur liegen.",
+br_title:"Vom beschleunigten Ergebnis zur realen Welt", br_aslt:"Beschleunigte Vorhersage", br_T:"× Γ_T Temperaturverlauf", br_H:"× Γ_H Feuchte", br_M:"× Γ_M verborgener Pfad", br_real:"Schätzung für die reale Welt",
+mkt:"Mittlere kinetische Temperatur {t} °C (arithmetisches Mittel {m} °C)",
+tor_title:"Was das Ergebnis am stärksten verschiebt", tor_mean:"Lagertemperatur ± 2 °C", tor_daily:"Tägliche Schwankung ± 3 °C", tor_rh:"Reale Feuchte ± 10 Punkte", tor_hid:"Anteil des verborgenen Pfads × 0 bis × 2",
+g_title:"Bevor Sie der Zahl vertrauen",
+g1:"Keine Testtemperatur überschreitet einen Übergang des Produkts (Schmelzen, Kristallisation, Trübungspunkt, Glasübergang, Phaseninversion der Emulsion).",
+g2:"Mindestens drei Testtemperaturen; Ea mit ihrer Unsicherheit angegeben.",
+g3:"GC-MS-Abbauprofile beschleunigter und Echtzeit-Proben wurden beim gleichen Veränderungsgrad verglichen.",
+g_open:"{n} von 3 Prüfungen offen: Schätzung nur als Anhaltspunkt verwenden.", g_ok:"Alle drei Prüfungen bestanden.",
+c_title:"5. Daten beitragen (anonym)",
+c_lede:"Haben Sie eine beschleunigte Vorhersage mit dem tatsächlichen Verlauf im Regal verglichen? Jedes Paar ist ein Datenpunkt, um RWSF je Kategorie zu kalibrieren. Die obigen Rechnerwerte werden in Ihren Datensatz übernommen.",
+c_obs:"Beobachtete Echtzeit-Haltbarkeit", c_q:"Qualitätsparameter und Grenzwert", c_temps:"Verwendete Testtemperaturen (°C)", c_store:"Reale Lagerbedingungen (kurz)", c_pack:"Verpackung", c_notes:"Anmerkungen (keine Rezepturen, keine Markennamen)",
+c1:"Dieser Datensatz enthält keine personenbezogenen Daten, keine Rezeptur und keine Geschäftsgeheimnisse, und ich bin berechtigt, ihn weiterzugeben.",
+c2:"Ich willige ausdrücklich ein, dass dieser anonyme Datensatz gespeichert und nur in aggregierter Form zur Kalibrierung und Veröffentlichung des RWS-Modells verwendet wird.",
+c_priv:"Datenschutzhinweis (KVKK / DSGVO)",
+priv:"Erhobene Daten: nur die Felder dieses Formulars und die obigen Rechnerwerte. Diese Seite fragt weder Namen, E-Mail-Adresse, Firmennamen noch IP-Adresse ab und speichert sie nicht. Zweck: Kalibrierung des RWS-Modells und Veröffentlichung von Ergebnissen auf Kategorieebene. Rechtsgrundlage: Ihre ausdrückliche Einwilligung (KVKK Art. 5 Abs. 1; DSGVO Art. 6 Abs. 1 lit. a). Speicherung: Diese Seite lädt nichts hoch; Sie senden den Datensatz selbst. Das Projekt verwahrt den Datensatz; die künftige Online-Datenbank wird in der EU gehostet. Speicherdauer: bis zum Projektende oder bis zum Widerruf Ihrer Einwilligung. Ihre Rechte: Auskunft, Berichtigung, Löschung und Widerruf der Einwilligung jederzeit über den im Artikel genannten Kontakt.",
+c_btn:"Datensatz erstellen", c_need:"Bitte zuerst beide Kästchen ankreuzen.", c_obs_need:"Bitte die beobachtete Echtzeit-Haltbarkeit eingeben.",
+c_copy:"Kopieren", c_copied:"Kopiert", c_dl:"CSV herunterladen", c_rwsf_obs:"Beobachteter RWSF für dieses Paar: {v}",
+c_send:"Senden Sie diesen Datensatz an die im Artikel genannte Adresse. Diese Seite lädt nichts selbst hoch.",
+foot:"RWS-Beziehung: t_real = t_ASLT × Γ_T × Γ_H × RWSF (Γ_M ist ein optionales Was-wäre-wenn innerhalb von RWSF). Prototyp, November 2026. Entwickelt mit Claude Opus 5.5. Schätzungen ersetzen keine Echtzeit-Stabilitätsdaten.",
+months:"Monate",
+cats:["Mayonnaise und emulgierte Saucen","Getränke und Säfte","Wein","Speiseöle","Trockene Lebensmittel und Snacks","Shampoo und Duschgel","Flüssigwaschmittel","Pulverwaschmittel","Oberflächenreiniger","Feinparfüm","Duft- oder ätherischer Ölrohstoff","Wasserpfeifen-Melasse","Sonstiges"]
+},
+fr: {
+app_title:"Calculateur de durée de vie RWS",
+lede:"Transformez un résultat de vieillissement accéléré (Arrhenius) en estimation réaliste et voyez quel facteur de stress la fait le plus varier.",
+sample:"Des valeurs d'exemple sont saisies ; remplacez-les par celles de votre produit.",
+lang:"Langue", pick_title:"Choisissez votre langue",
+s1:"1. Test accéléré", have:"De quoi disposez-vous ?",
+m_test:"Temps jusqu'à la limite à la température d'essai", m_pred:"Durée de vie déjà extrapolée à la température de l'étiquette",
+t_val_test:"Temps pour atteindre la limite à la température d'essai", t_val_pred:"Durée de vie prédite à la température de l'étiquette",
+u_d:"jours", u_w:"semaines", u_m:"mois",
+T_test:"Température d'essai (°C)", T_label:"Température de stockage de l'étiquette (°C)",
+sens:"Sensibilité à la température",
+ea:"Énergie d'activation Ea (kJ/mol)", q10:"Q10 (autour de la température de l'étiquette)", ea_se:"Incertitude sur Ea ± (kJ/mol, 1 écart-type)",
+s2:"2. Température de stockage réelle", k_const:"Constante", k_prof:"Année type", k_log:"Données d'enregistreur",
+T_store:"Température de stockage (°C)", p_mean:"Moyenne annuelle (°C)", p_season:"Variation saisonnière ± (°C)", p_daily:"Variation journalière ± (°C)",
+p_hotd:"Jours chauds par an (transport, vitrine)", p_hott:"Température diurne les jours chauds (°C)",
+log_hint:"Collez une température (°C) par ligne, mesurée à intervalles réguliers.", log_n:"{n} relevés, moyenne arithmétique {m} °C", log_none:"Aucun relevé valide pour l'instant.",
+s3:"3. Humidité (facultatif)", hum_on:"Inclure l'humidité (poudres, comprimés, emballages ouverts)", B:"Sensibilité à l'humidité B (par % HR)", rh_t:"HR pendant l'essai (%)", rh_r:"HR réelle (%)",
+s4:"4. Facteur de stress réel (RWSF)", cat:"Catégorie de produit",
+rwsf_note:"Les valeurs de RWSF par catégorie ne sont pas encore calibrées ; la valeur par défaut est donc 1,00 (aucune correction). Saisissez la vôtre si vous en avez une.",
+hid_on:"Et si : une voie cachée à faible Ea", hid_share:"Sa part de la vitesse à la température d'essai (%)", hid_ea:"Son Ea (kJ/mol)",
+hid_note:"Estimation haute : suppose que l'essai n'a pas du tout vu cette voie.",
+r_title:"Estimation en conditions réelles", r_days:"{d} jours", r_band:"Intervalle à 90 % dû à l'incertitude sur Ea : {a} à {b} mois",
+r_err:"La température d'essai doit être supérieure à celle de l'étiquette.",
+br_title:"Du résultat accéléré au monde réel", br_aslt:"Prédiction accélérée", br_T:"× Γ_T historique thermique", br_H:"× Γ_H humidité", br_M:"× Γ_M voie cachée", br_real:"Estimation en conditions réelles",
+mkt:"Température cinétique moyenne {t} °C (moyenne arithmétique {m} °C)",
+tor_title:"Ce qui fait le plus varier le résultat", tor_mean:"Température de stockage ± 2 °C", tor_daily:"Variation journalière ± 3 °C", tor_rh:"HR réelle ± 10 points", tor_hid:"Part de la voie cachée × 0 à × 2",
+g_title:"Avant de vous fier au chiffre",
+g1:"Aucune température d'essai ne franchit une transition du produit (fusion, cristallisation, point de trouble, transition vitreuse, inversion de phase de l'émulsion).",
+g2:"Au moins trois températures d'essai, et Ea indiquée avec son incertitude.",
+g3:"Les profils de dégradation GC-MS des échantillons accélérés et en temps réel ont été comparés au même niveau d'évolution.",
+g_open:"{n} vérification(s) sur 3 non faite(s) : considérez l'estimation comme indicative.", g_ok:"Les trois vérifications sont faites.",
+c_title:"5. Partagez vos données (anonyme)",
+c_lede:"Avez-vous comparé une prédiction accélérée avec ce qui s'est réellement passé en rayon ? Chaque paire est un point de données pour calibrer le RWSF par catégorie. Les valeurs du calculateur ci-dessus sont incluses dans votre enregistrement.",
+c_obs:"Durée de vie observée en temps réel", c_q:"Indicateur de qualité et limite", c_temps:"Températures d'essai utilisées (°C)", c_store:"Conditions réelles de stockage (en bref)", c_pack:"Emballage", c_notes:"Remarques (pas de formule, pas de nom de marque)",
+c1:"Cet enregistrement ne contient ni donnée personnelle, ni formule, ni secret d'affaires, et j'ai le droit de le partager.",
+c2:"Je consens explicitement à ce que cet enregistrement anonyme soit conservé et utilisé, uniquement sous forme agrégée, pour calibrer et publier le modèle RWS.",
+c_priv:"Note d'information (KVKK / RGPD)",
+priv:"Données collectées : uniquement les champs de ce formulaire et les valeurs du calculateur ci-dessus. Cette page ne demande ni ne conserve de nom, d'adresse e-mail, de nom d'entreprise ou d'adresse IP. Finalité : calibrer le modèle RWS et publier des résultats par catégorie. Base légale : votre consentement explicite (KVKK art. 5(1) ; RGPD art. 6(1)(a)). Conservation : cette page n'envoie rien ; vous transmettez l'enregistrement vous-même. Le projet conserve le jeu de données ; sa future base de données en ligne sera hébergée dans l'UE. Durée : jusqu'à la fin du projet ou au retrait de votre consentement. Vos droits : accès, rectification, effacement et retrait du consentement à tout moment, via le contact indiqué dans l'article.",
+c_btn:"Préparer mon enregistrement", c_need:"Veuillez d'abord cocher les deux cases.", c_obs_need:"Veuillez saisir la durée de vie observée en temps réel.",
+c_copy:"Copier", c_copied:"Copié", c_dl:"Télécharger le CSV", c_rwsf_obs:"RWSF observé pour cette paire : {v}",
+c_send:"Envoyez cet enregistrement à l'adresse indiquée dans l'article. Cette page n'envoie rien d'elle-même.",
+foot:"Relation RWS : t_réel = t_ASLT × Γ_T × Γ_H × RWSF (Γ_M est un scénario facultatif au sein du RWSF). Prototype, novembre 2026. Développé avec Claude Opus 5.5. Les estimations ne remplacent pas les données de stabilité en temps réel.",
+months:"mois",
+cats:["Mayonnaise et sauces émulsionnées","Boissons et jus","Vin","Huiles alimentaires","Aliments secs et snacks","Shampooing et gel douche","Lessive liquide","Lessive en poudre","Nettoyant pour surfaces","Parfum","Matière première parfumante ou huile essentielle","Mélasse pour narguilé","Autre"]
+},
+es: {
+app_title:"Calculadora de vida útil RWS",
+lede:"Convierta un resultado de vida útil acelerada (Arrhenius) en una estimación para el mundo real y vea qué factor de estrés la cambia más.",
+sample:"Hay valores de ejemplo; sustitúyalos por los de su producto.",
+lang:"Idioma", pick_title:"Elija su idioma",
+s1:"1. Ensayo acelerado", have:"¿Qué dato tiene?",
+m_test:"Tiempo hasta el límite a la temperatura de ensayo", m_pred:"Vida útil ya extrapolada a la temperatura de la etiqueta",
+t_val_test:"Tiempo hasta alcanzar el límite a la temperatura de ensayo", t_val_pred:"Vida útil predicha a la temperatura de la etiqueta",
+u_d:"días", u_w:"semanas", u_m:"meses",
+T_test:"Temperatura de ensayo (°C)", T_label:"Temperatura de almacenamiento de la etiqueta (°C)",
+sens:"Sensibilidad a la temperatura",
+ea:"Energía de activación Ea (kJ/mol)", q10:"Q10 (en torno a la temperatura de la etiqueta)", ea_se:"Incertidumbre de Ea ± (kJ/mol, 1 DE)",
+s2:"2. Temperatura real de almacenamiento", k_const:"Constante", k_prof:"Año típico", k_log:"Datos de registrador",
+T_store:"Temperatura de almacenamiento (°C)", p_mean:"Media anual (°C)", p_season:"Oscilación estacional ± (°C)", p_daily:"Oscilación diaria ± (°C)",
+p_hotd:"Días calurosos al año (transporte, escaparate)", p_hott:"Temperatura diurna en días calurosos (°C)",
+log_hint:"Pegue una temperatura (°C) por línea, tomada a intervalos iguales.", log_n:"{n} lecturas, media aritmética {m} °C", log_none:"Todavía no hay lecturas válidas.",
+s3:"3. Humedad (opcional)", hum_on:"Incluir la humedad (polvos, comprimidos, envases abiertos)", B:"Sensibilidad a la humedad B (por % HR)", rh_t:"HR durante el ensayo (%)", rh_r:"HR real (%)",
+s4:"4. Factor de estrés del mundo real (RWSF)", cat:"Categoría de producto",
+rwsf_note:"Los valores de RWSF por categoría aún no están calibrados; por eso el valor por defecto es 1,00 (sin corrección). Introduzca el suyo si lo tiene.",
+hid_on:"¿Y si…? Una vía oculta de baja Ea", hid_share:"Su parte de la velocidad a la temperatura de ensayo (%)", hid_ea:"Su Ea (kJ/mol)",
+hid_note:"Estimación alta: supone que el ensayo no detectó esta vía en absoluto.",
+r_title:"Estimación en el mundo real", r_days:"{d} días", r_band:"Intervalo del 90 % por la incertidumbre de Ea: {a} a {b} meses",
+r_err:"La temperatura de ensayo debe ser mayor que la de la etiqueta.",
+br_title:"Del resultado acelerado al mundo real", br_aslt:"Predicción acelerada", br_T:"× Γ_T historial térmico", br_H:"× Γ_H humedad", br_M:"× Γ_M vía oculta", br_real:"Estimación en el mundo real",
+mkt:"Temperatura cinética media {t} °C (media aritmética {m} °C)",
+tor_title:"Qué cambia más el resultado", tor_mean:"Temperatura de almacenamiento ± 2 °C", tor_daily:"Oscilación diaria ± 3 °C", tor_rh:"HR real ± 10 puntos", tor_hid:"Parte de la vía oculta × 0 a × 2",
+g_title:"Antes de fiarse del número",
+g1:"Ninguna temperatura de ensayo cruza una transición del producto (fusión, cristalización, punto de enturbiamiento, transición vítrea, inversión de fase de la emulsión).",
+g2:"Al menos tres temperaturas de ensayo, con Ea indicada junto a su incertidumbre.",
+g3:"Se compararon los perfiles de degradación por GC-MS de muestras aceleradas y en tiempo real al mismo nivel de cambio.",
+g_open:"{n} de 3 comprobaciones pendientes: tome la estimación solo como orientativa.", g_ok:"Las tres comprobaciones están hechas.",
+c_title:"5. Aporte sus datos (anónimo)",
+c_lede:"¿Ha comparado una predicción acelerada con lo que realmente ocurrió en el lineal? Cada par es un dato para calibrar el RWSF por categoría. Los valores de la calculadora de arriba se incluyen en su registro.",
+c_obs:"Vida útil observada en tiempo real", c_q:"Indicador de calidad y límite", c_temps:"Temperaturas de ensayo usadas (°C)", c_store:"Condiciones reales de almacenamiento (breve)", c_pack:"Envase", c_notes:"Notas (sin fórmulas ni marcas)",
+c1:"Este registro no contiene datos personales, fórmulas ni secretos comerciales, y tengo derecho a compartirlo.",
+c2:"Doy mi consentimiento explícito para que este registro anónimo se conserve y se use, solo de forma agregada, para calibrar y publicar el modelo RWS.",
+c_priv:"Aviso de privacidad (KVKK / RGPD)",
+priv:"Datos recogidos: solo los campos de este formulario y los valores de la calculadora de arriba. Esta página no solicita ni guarda nombres, correos electrónicos, nombres de empresa ni direcciones IP. Finalidad: calibrar el modelo RWS y publicar resultados por categoría. Base jurídica: su consentimiento explícito (KVKK art. 5(1); RGPD art. 6(1)(a)). Almacenamiento: esta página no sube nada; usted envía el registro. El proyecto conserva el conjunto de datos; su futura base de datos en línea se alojará en la UE. Conservación: hasta el final del proyecto o hasta que retire su consentimiento. Sus derechos: acceso, rectificación, supresión y retirada del consentimiento en cualquier momento, a través del contacto indicado en el artículo.",
+c_btn:"Preparar mi registro", c_need:"Marque primero las dos casillas.", c_obs_need:"Introduzca la vida útil observada en tiempo real.",
+c_copy:"Copiar", c_copied:"Copiado", c_dl:"Descargar CSV", c_rwsf_obs:"RWSF observado para este par: {v}",
+c_send:"Envíe este registro a la dirección indicada en el artículo. Esta página no sube nada por sí sola.",
+foot:"Relación RWS: t_real = t_ASLT × Γ_T × Γ_H × RWSF (Γ_M es un escenario opcional dentro del RWSF). Prototipo, noviembre de 2026. Desarrollado con Claude Opus 5.5. Las estimaciones no sustituyen a los datos de estabilidad en tiempo real.",
+months:"meses",
+cats:["Mayonesa y salsas emulsionadas","Bebidas y zumos","Vino","Aceites comestibles","Alimentos secos y snacks","Champú y gel de ducha","Detergente líquido","Detergente en polvo","Limpiador de superficies","Perfume","Materia prima aromática o aceite esencial","Melaza para narguile","Otro"]
+}
+};
+const LANGS = [["tr","Türkçe"],["en","English"],["de","Deutsch"],["fr","Français"],["es","Español"]];
+const CAT_KEYS = ["mayonnaise","beverage","wine","edible_oil","dry_food","shampoo","liquid_detergent","powder_detergent","surface_cleaner","fine_fragrance","fragrance_raw_material","hookah_molasses","other"];
+
+const GL = {
+en: {
+gl_title:"Terms and abbreviations", gl_link:"All terms are explained at the bottom of the page.", how_title:"How was this result calculated?", how_link:"How was this calculated?",
+how_1_test:"Classic accelerated prediction: {t} {u} at {Tt} °C × acceleration factor {af} = {m} months at a constant {Tl} °C.",
+how_1_pred:"Your extrapolated shelf life: {m} months at {Tl} °C.",
+how_2s:"Real temperature: the storage profile acts like a constant {mkt} °C (mean kinetic temperature). That shortens shelf life by {p}% → × {g}.",
+how_2l:"Real temperature: the storage profile acts like a constant {mkt} °C (mean kinetic temperature). That lengthens shelf life by {p}% → × {g}.",
+how_h:"Humidity: real RH {r}% against {rt}% in the test → × {g}.", how_m:"Hidden pathway scenario → × {g}.",
+how_r:"RWSF → × {g} (1 means no correction yet).", how_res:"Result: {m} months.",
+gl:[
+["ASLT (accelerated shelf-life test)","Storing the product at a raised temperature to speed up its deterioration, then converting the result to the normal storage temperature; for example, 8 weeks at 45 °C."],
+["Time to the limit","The time at which your chosen quality index crosses its acceptance limit at the test temperature: for example, a 20% loss of fragrance intensity, a peroxide value above the limit or rejection by the panel."],
+["Label temperature","The storage temperature the shelf-life claim refers to, usually 25 °C."],
+["Arrhenius equation","k = A · exp(−Ea / RT). The rate of deterioration rises exponentially with temperature; the basis of every accelerated test."],
+["Ea (activation energy, kJ/mol)","How strongly deterioration speeds up with temperature. It is not a universal constant: it belongs to the product and its reaction. With tests at three or more temperatures it is calculated from the slope of the Arrhenius plot (ln k against 1/T). The higher Ea, the more time at room temperature one week of hot testing stands for."],
+["Ea uncertainty (±)","The error (standard error) from the Arrhenius plot. If you do not know it, leave the default; the result is then given with a range."],
+["Q10","How many times faster deterioration runs when the temperature rises by 10 °C. With a test at a single temperature Ea is unknown, and Q10 = 2 is usually assumed, which is about 53 kJ/mol around 25 °C."],
+["Acceleration factor","How many times faster deterioration runs at the test temperature than at the label temperature. Classic prediction: test time × acceleration factor."],
+["Mean kinetic temperature (MKT)","The single constant temperature that causes the same total deterioration as the fluctuating real temperatures. Because hot hours do more harm than cool hours undo, it is always at or above the arithmetic mean."],
+["Γ_T (thermal-history factor)","The effect of the real temperature profile on shelf life. Below 1, real conditions shorten shelf life; 0.79 means 21% shorter."],
+["Seasonal and daily swing (±)","The swing around the annual mean. Example: a warehouse at 17 °C in winter and 33 °C in summer has a mean of 25 °C and a seasonal swing of ±8 °C."],
+["Hot days and their temperature","How many days a year the product sees extreme heat (summer transport, shop window, warehouse under the roof), and the daytime temperature on those days."],
+["RH and B (humidity)","RH is relative humidity. B is the humidity sensitivity from the pharmaceutical ASAP method (roughly 0–0.10). Use it only for moisture-sensitive products (powders, tablets, open packs); leave it off for sealed liquids. Γ_H is the factor for this effect."],
+["Hidden deterioration pathway (Γ_M)","A second, low-Ea reaction that is almost invisible at the test temperature but grows at room temperature, such as light- or metal-catalysed oxidation. Here it is calculated as a what-if scenario."],
+["RWSF (Real-World Stressor Factor)","The ratio of the observed real shelf life to the prediction corrected for temperature and humidity. It covers everything the formula cannot see: light, oxygen, packaging, use and phase changes. It is unknown today, so it defaults to 1; it will be calibrated by category from shared data."],
+["RWS relation","t_real = t_ASLT × Γ_T × Γ_H × RWSF. It keeps the classic accelerated prediction and corrects it for real-world stressors."],
+["90% range","The range in which the result falls with 90% probability once the Ea uncertainty is taken into account."]
+]},
+tr: {
+gl_title:"Terimler ve kısaltmalar", gl_link:"Bütün terimlerin açıklaması sayfanın en altında.", how_title:"Bu sonuç nasıl hesaplandı?", how_link:"Nasıl hesaplandı?",
+how_1_test:"Klasik hızlandırılmış tahmin: {Tt} °C'de {t} {u} × hızlanma faktörü {af} = {Tl} °C'de sabit depolamada {m} ay.",
+how_1_pred:"Verdiğiniz raf ömrü: {Tl} °C'de {m} ay.",
+how_2s:"Gerçek sıcaklık: depolama profili sabit {mkt} °C gibi etki ediyor (ortalama kinetik sıcaklık). Bu, raf ömrünü %{p} kısaltır → × {g}.",
+how_2l:"Gerçek sıcaklık: depolama profili sabit {mkt} °C gibi etki ediyor (ortalama kinetik sıcaklık). Bu, raf ömrünü %{p} uzatır → × {g}.",
+how_h:"Nem: gerçek bağıl nem %{r}, testteki %{rt} → × {g}.", how_m:"Gizli bozunma yolu senaryosu → × {g}.",
+how_r:"RWSF → × {g} (1, henüz düzeltme yok demektir).", how_res:"Sonuç: {m} ay.",
+gl:[
+["ASLT (hızlandırılmış raf ömrü testi)","Ürünü yüksek sıcaklıkta bekleterek bozulmayı hızlandırmak ve sonucu normal depolama sıcaklığına çevirmek. Örneğin 45 °C'de 8 hafta."],
+["Limite ulaşma süresi","Test sıcaklığında, seçtiğiniz kalite göstergesinin kabul sınırını aştığı süre. Örneğin koku yoğunluğunun %20 düştüğü, peroksit değerinin sınırı geçtiği ya da panelin ürünü reddettiği hafta."],
+["Etiket sıcaklığı","Raf ömrü beyanının dayandığı depolama sıcaklığı; çoğunlukla 25 °C."],
+["Arrhenius denklemi","k = A · exp(−Ea / RT). Bozunma hızının sıcaklıkla üstel olarak arttığını söyler; bütün hızlandırılmış testlerin dayandığı denklemdir."],
+["Ea (aktivasyon enerjisi, kJ/mol)","Bozunmanın sıcaklıkla ne kadar hızlandığını gösterir. Evrensel bir sabit değildir; her ürüne ve bozunma reaksiyonuna özeldir. En az üç farklı sıcaklıkta test yapılırsa Arrhenius grafiğinin (ln k – 1/T) eğiminden hesaplanır. Ea büyüdükçe sıcak testteki bir hafta, oda sıcaklığında daha uzun bir süreye karşılık gelir."],
+["Ea belirsizliği (±)","Arrhenius grafiğinden çıkan hata payı (standart hata). Bilmiyorsanız varsayılan değeri bırakın; sonuç bir aralıkla birlikte verilir."],
+["Q10","Sıcaklık 10 °C arttığında bozulmanın kaç kat hızlandığı. Tek sıcaklıkta test yapıldığında Ea bilinmez ve genellikle Q10 = 2 varsayılır; bu, 25 °C civarında yaklaşık 53 kJ/mol'e karşılık gelir."],
+["Hızlanma faktörü","Test sıcaklığında bozulmanın etiket sıcaklığına göre kaç kat hızlı olduğu. Klasik tahmin: test süresi × hızlanma faktörü."],
+["Ortalama kinetik sıcaklık (MKT)","Dalgalanan gerçek sıcaklıklarla aynı toplam bozunmayı yaratan tek bir sabit sıcaklık. Sıcak saatler serin saatlerin kazandırdığından fazlasını götürdüğü için her zaman aritmetik ortalamaya eşit ya da ondan yüksektir."],
+["Γ_T (sıcaklık geçmişi faktörü)","Gerçek sıcaklık profilinin raf ömrüne etkisi. 1'in altındaysa gerçek koşullar raf ömrünü kısaltıyor demektir; 0,79, %21 daha kısa raf ömrü demektir."],
+["Mevsimsel ve günlük dalgalanma (±)","Yıllık ortalamanın etrafındaki salınım. Örneğin kışın 17 °C, yazın 33 °C olan bir deponun ortalaması 25 °C, mevsimsel dalgalanması ±8 °C'dir."],
+["Sıcak gün sayısı ve sıcaklığı","Ürünün yılda kaç gün aşırı sıcakta kaldığı (yaz taşıması, vitrin, çatı altı depo) ve o günlerin gündüz sıcaklığı."],
+["Bağıl nem ve B (nem)","Bağıl nem (RH) havadaki nem oranıdır. B, ilaç sektöründeki ASAP yönteminden gelen nem duyarlılığıdır (yaklaşık 0–0,10). Yalnızca neme duyarlı ürünlerde (toz, tablet, açık ambalaj) kullanın; kapalı sıvı ürünlerde kapalı bırakın. Γ_H bu etkinin katsayısıdır."],
+["Gizli bozunma yolu (Γ_M)","Test sıcaklığında neredeyse görünmeyen ama oda sıcaklığında büyüyen ikinci, düşük Ea'lı bir reaksiyon; örneğin ışık ya da metal katalizli oksidasyon. Burada bir \"ya olursa\" senaryosu olarak hesaplanır."],
+["RWSF (Gerçek Dünya Stres Etkeni Faktörü)","Gözlenen gerçek raf ömrünün, sıcaklık ve nem için düzeltilmiş tahmine oranı. Işık, oksijen, ambalaj, kullanım ve faz değişimleri gibi formülün göremediği her şeyi kapsar. Bugün bilinmediği için varsayılanı 1'dir; paylaşılan verilerle kategori bazında kalibre edilecek."],
+["RWS bağıntısı","t_gerçek = t_ASLT × Γ_T × Γ_H × RWSF. Klasik hızlandırılmış tahmini korur ve gerçek dünya stres etkenleri için düzeltir."],
+["%90 aralık","Ea belirsizliği hesaba katıldığında sonucun %90 olasılıkla düştüğü aralık."]
+]},
+de: {
+gl_title:"Begriffe und Abkürzungen", gl_link:"Alle Begriffe werden unten auf der Seite erklärt.", how_title:"Wie wurde dieses Ergebnis berechnet?", how_link:"Wie wurde das berechnet?",
+how_1_test:"Klassische beschleunigte Vorhersage: {t} {u} bei {Tt} °C × Beschleunigungsfaktor {af} = {m} Monate bei konstant {Tl} °C.",
+how_1_pred:"Ihre extrapolierte Haltbarkeit: {m} Monate bei {Tl} °C.",
+how_2s:"Reale Temperatur: Das Lagerprofil wirkt wie konstant {mkt} °C (mittlere kinetische Temperatur). Das verkürzt die Haltbarkeit um {p} % → × {g}.",
+how_2l:"Reale Temperatur: Das Lagerprofil wirkt wie konstant {mkt} °C (mittlere kinetische Temperatur). Das verlängert die Haltbarkeit um {p} % → × {g}.",
+how_h:"Feuchte: reale r. F. {r} % gegenüber {rt} % im Test → × {g}.", how_m:"Szenario verborgener Pfad → × {g}.",
+how_r:"RWSF → × {g} (1 bedeutet: noch keine Korrektur).", how_res:"Ergebnis: {m} Monate.",
+gl:[
+["ASLT (beschleunigter Haltbarkeitstest)","Das Produkt wird bei erhöhter Temperatur gelagert, um den Abbau zu beschleunigen; das Ergebnis wird auf die normale Lagertemperatur umgerechnet, z. B. 8 Wochen bei 45 °C."],
+["Zeit bis zum Grenzwert","Die Zeit, nach der der gewählte Qualitätsparameter bei Testtemperatur seinen Grenzwert überschreitet, z. B. 20 % Verlust an Duftintensität, Peroxidzahl über dem Grenzwert oder Ablehnung durch das Panel."],
+["Etikettentemperatur","Die Lagertemperatur, auf die sich die Haltbarkeitsangabe bezieht, meist 25 °C."],
+["Arrhenius-Gleichung","k = A · exp(−Ea / RT). Die Abbaurate steigt exponentiell mit der Temperatur; die Grundlage jedes beschleunigten Tests."],
+["Ea (Aktivierungsenergie, kJ/mol)","Zeigt, wie stark der Abbau mit der Temperatur zunimmt. Keine universelle Konstante, sondern produkt- und reaktionsspezifisch. Mit Tests bei mindestens drei Temperaturen aus der Steigung des Arrhenius-Diagramms (ln k gegen 1/T) bestimmt. Je höher Ea, desto mehr Zeit bei Raumtemperatur entspricht eine Woche im warmen Test."],
+["Unsicherheit von Ea (±)","Der Fehler (Standardfehler) aus dem Arrhenius-Diagramm. Wenn unbekannt, den Standardwert lassen; das Ergebnis erscheint dann mit einem Bereich."],
+["Q10","Wie viel schneller der Abbau bei 10 °C mehr abläuft. Bei einem Test bei nur einer Temperatur ist Ea unbekannt, meist wird Q10 = 2 angenommen; das entspricht um 25 °C etwa 53 kJ/mol."],
+["Beschleunigungsfaktor","Wie viel schneller der Abbau bei Testtemperatur als bei Etikettentemperatur abläuft. Klassische Vorhersage: Testdauer × Beschleunigungsfaktor."],
+["Mittlere kinetische Temperatur (MKT)","Die eine konstante Temperatur, die denselben Gesamtabbau verursacht wie die schwankenden realen Temperaturen. Da warme Stunden mehr schaden als kühle nützen, liegt sie immer auf oder über dem arithmetischen Mittel."],
+["Γ_T (Faktor Temperaturverlauf)","Die Wirkung des realen Temperaturprofils auf die Haltbarkeit. Unter 1 verkürzen die realen Bedingungen die Haltbarkeit; 0,79 bedeutet 21 % kürzer."],
+["Jahreszeitliche und tägliche Schwankung (±)","Der Ausschlag um das Jahresmittel. Beispiel: Ein Lager mit 17 °C im Winter und 33 °C im Sommer hat ein Mittel von 25 °C und eine jahreszeitliche Schwankung von ±8 °C."],
+["Heiße Tage und ihre Temperatur","An wie vielen Tagen im Jahr das Produkt extremer Hitze ausgesetzt ist (Sommertransport, Schaufenster, Lager unter dem Dach), und die Tagestemperatur an diesen Tagen."],
+["r. F. und B (Feuchte)","r. F. ist die relative Luftfeuchte. B ist die Feuchteempfindlichkeit aus der ASAP-Methode der Pharmaindustrie (etwa 0–0,10). Nur für feuchteempfindliche Produkte (Pulver, Tabletten, offene Packungen); bei verschlossenen Flüssigkeiten ausgeschaltet lassen. Γ_H ist der Faktor dieser Wirkung."],
+["Verborgener Abbaupfad (Γ_M)","Eine zweite Reaktion mit niedriger Ea, die bei Testtemperatur kaum sichtbar ist, bei Raumtemperatur aber wächst, z. B. licht- oder metallkatalysierte Oxidation. Hier als Was-wäre-wenn-Szenario berechnet."],
+["RWSF (Real-World-Stressfaktor)","Das Verhältnis der beobachteten realen Haltbarkeit zur temperatur- und feuchtekorrigierten Vorhersage. Er erfasst alles, was die Formel nicht sieht: Licht, Sauerstoff, Verpackung, Gebrauch, Phasenänderungen. Heute unbekannt, daher standardmäßig 1; er wird mit geteilten Daten je Kategorie kalibriert."],
+["RWS-Beziehung","t_real = t_ASLT × Γ_T × Γ_H × RWSF. Sie behält die klassische beschleunigte Vorhersage bei und korrigiert sie für reale Stressfaktoren."],
+["90-%-Bereich","Der Bereich, in dem das Ergebnis unter Berücksichtigung der Ea-Unsicherheit mit 90 % Wahrscheinlichkeit liegt."]
+]},
+fr: {
+gl_title:"Termes et abréviations", gl_link:"Tous les termes sont expliqués en bas de la page.", how_title:"Comment ce résultat a-t-il été calculé ?", how_link:"Comment est-ce calculé ?",
+how_1_test:"Prédiction accélérée classique : {t} {u} à {Tt} °C × facteur d'accélération {af} = {m} mois à {Tl} °C constants.",
+how_1_pred:"Votre durée de vie extrapolée : {m} mois à {Tl} °C.",
+how_2s:"Température réelle : le profil de stockage agit comme {mkt} °C constants (température cinétique moyenne). La durée de vie est donc réduite de {p} % → × {g}.",
+how_2l:"Température réelle : le profil de stockage agit comme {mkt} °C constants (température cinétique moyenne). La durée de vie est donc allongée de {p} % → × {g}.",
+how_h:"Humidité : HR réelle {r} % contre {rt} % pendant l'essai → × {g}.", how_m:"Scénario de voie cachée → × {g}.",
+how_r:"RWSF → × {g} (1 signifie aucune correction pour l'instant).", how_res:"Résultat : {m} mois.",
+gl:[
+["ASLT (test de vieillissement accéléré)","Stocker le produit à température élevée pour accélérer sa dégradation, puis convertir le résultat à la température de stockage normale ; par exemple 8 semaines à 45 °C."],
+["Temps jusqu'à la limite","Le temps au bout duquel l'indicateur de qualité choisi dépasse sa limite à la température d'essai : par exemple 20 % de perte d'intensité olfactive, un indice de peroxyde au-dessus de la limite ou un rejet par le panel."],
+["Température de l'étiquette","La température de stockage à laquelle se rapporte la durée de vie annoncée, le plus souvent 25 °C."],
+["Équation d'Arrhenius","k = A · exp(−Ea / RT). La vitesse de dégradation augmente de façon exponentielle avec la température ; c'est la base de tout test accéléré."],
+["Ea (énergie d'activation, kJ/mol)","Indique à quel point la dégradation s'accélère avec la température. Ce n'est pas une constante universelle : elle dépend du produit et de la réaction. Avec des essais à au moins trois températures, on la calcule à partir de la pente du graphique d'Arrhenius (ln k en fonction de 1/T). Plus Ea est élevée, plus une semaine d'essai à chaud correspond à une longue durée à température ambiante."],
+["Incertitude sur Ea (±)","L'erreur (erreur type) issue du graphique d'Arrhenius. Si vous ne la connaissez pas, laissez la valeur par défaut ; le résultat est alors donné avec un intervalle."],
+["Q10","Combien de fois plus vite la dégradation se produit avec 10 °C de plus. Avec un essai à une seule température, Ea est inconnue et l'on suppose souvent Q10 = 2, soit environ 53 kJ/mol vers 25 °C."],
+["Facteur d'accélération","Combien de fois plus vite la dégradation se produit à la température d'essai qu'à celle de l'étiquette. Prédiction classique : durée d'essai × facteur d'accélération."],
+["Température cinétique moyenne (MKT)","La température constante unique qui produit la même dégradation totale que les températures réelles fluctuantes. Comme les heures chaudes nuisent plus que les heures fraîches n'aident, elle est toujours égale ou supérieure à la moyenne arithmétique."],
+["Γ_T (facteur d'historique thermique)","L'effet du profil de température réel sur la durée de vie. En dessous de 1, les conditions réelles la raccourcissent ; 0,79 signifie 21 % plus courte."],
+["Variation saisonnière et journalière (±)","L'oscillation autour de la moyenne annuelle. Exemple : un entrepôt à 17 °C en hiver et 33 °C en été a une moyenne de 25 °C et une variation saisonnière de ±8 °C."],
+["Jours chauds et leur température","Le nombre de jours par an où le produit subit une chaleur extrême (transport estival, vitrine, entrepôt sous toiture), et la température diurne ces jours-là."],
+["HR et B (humidité)","HR est l'humidité relative. B est la sensibilité à l'humidité issue de la méthode ASAP de l'industrie pharmaceutique (environ 0 à 0,10). À utiliser seulement pour les produits sensibles à l'humidité (poudres, comprimés, emballages ouverts) ; laisser désactivé pour les liquides fermés. Γ_H est le facteur de cet effet."],
+["Voie de dégradation cachée (Γ_M)","Une seconde réaction à faible Ea, presque invisible à la température d'essai mais qui prend de l'importance à température ambiante, par exemple une oxydation catalysée par la lumière ou les métaux. Calculée ici comme un scénario « et si »."],
+["RWSF (facteur de stress réel)","Le rapport entre la durée de vie réelle observée et la prédiction corrigée de la température et de l'humidité. Il couvre tout ce que la formule ne voit pas : lumière, oxygène, emballage, usage, changements de phase. Inconnu aujourd'hui, il vaut 1 par défaut ; il sera calibré par catégorie grâce aux données partagées."],
+["Relation RWS","t_réel = t_ASLT × Γ_T × Γ_H × RWSF. Elle conserve la prédiction accélérée classique et la corrige des facteurs de stress réels."],
+["Intervalle à 90 %","L'intervalle dans lequel le résultat se situe avec 90 % de probabilité, compte tenu de l'incertitude sur Ea."]
+]},
+es: {
+gl_title:"Términos y abreviaturas", gl_link:"Todos los términos se explican al final de la página.", how_title:"¿Cómo se calculó este resultado?", how_link:"¿Cómo se calculó?",
+how_1_test:"Predicción acelerada clásica: {t} {u} a {Tt} °C × factor de aceleración {af} = {m} meses a {Tl} °C constantes.",
+how_1_pred:"Su vida útil extrapolada: {m} meses a {Tl} °C.",
+how_2s:"Temperatura real: el perfil de almacenamiento actúa como {mkt} °C constantes (temperatura cinética media). Eso acorta la vida útil un {p} % → × {g}.",
+how_2l:"Temperatura real: el perfil de almacenamiento actúa como {mkt} °C constantes (temperatura cinética media). Eso alarga la vida útil un {p} % → × {g}.",
+how_h:"Humedad: HR real {r} % frente a {rt} % en el ensayo → × {g}.", how_m:"Escenario de vía oculta → × {g}.",
+how_r:"RWSF → × {g} (1 significa que aún no hay corrección).", how_res:"Resultado: {m} meses.",
+gl:[
+["ASLT (ensayo de vida útil acelerada)","Almacenar el producto a temperatura elevada para acelerar su deterioro y convertir el resultado a la temperatura normal de almacenamiento; por ejemplo, 8 semanas a 45 °C."],
+["Tiempo hasta el límite","El tiempo en que el indicador de calidad elegido supera su límite a la temperatura de ensayo: por ejemplo, un 20 % de pérdida de intensidad de fragancia, un índice de peróxidos por encima del límite o el rechazo del panel."],
+["Temperatura de la etiqueta","La temperatura de almacenamiento a la que se refiere la vida útil declarada; normalmente 25 °C."],
+["Ecuación de Arrhenius","k = A · exp(−Ea / RT). La velocidad de deterioro aumenta de forma exponencial con la temperatura; es la base de todo ensayo acelerado."],
+["Ea (energía de activación, kJ/mol)","Indica cuánto se acelera el deterioro con la temperatura. No es una constante universal: depende del producto y de la reacción. Con ensayos a al menos tres temperaturas se calcula a partir de la pendiente del gráfico de Arrhenius (ln k frente a 1/T). Cuanto mayor es Ea, más tiempo a temperatura ambiente equivale a una semana de ensayo en caliente."],
+["Incertidumbre de Ea (±)","El error (error estándar) que sale del gráfico de Arrhenius. Si no lo conoce, deje el valor por defecto; el resultado se mostrará con un intervalo."],
+["Q10","Cuántas veces más rápido ocurre el deterioro con 10 °C más. Si se ensaya a una sola temperatura, Ea es desconocida y suele suponerse Q10 = 2, que equivale a unos 53 kJ/mol cerca de 25 °C."],
+["Factor de aceleración","Cuántas veces más rápido ocurre el deterioro a la temperatura de ensayo que a la de la etiqueta. Predicción clásica: duración del ensayo × factor de aceleración."],
+["Temperatura cinética media (MKT)","La única temperatura constante que produce el mismo deterioro total que las temperaturas reales fluctuantes. Como las horas calurosas perjudican más de lo que ayudan las frescas, siempre es igual o mayor que la media aritmética."],
+["Γ_T (factor de historial térmico)","El efecto del perfil real de temperatura sobre la vida útil. Por debajo de 1, las condiciones reales la acortan; 0,79 significa un 21 % más corta."],
+["Oscilación estacional y diaria (±)","La variación en torno a la media anual. Ejemplo: un almacén a 17 °C en invierno y 33 °C en verano tiene una media de 25 °C y una oscilación estacional de ±8 °C."],
+["Días calurosos y su temperatura","Cuántos días al año el producto sufre calor extremo (transporte en verano, escaparate, almacén bajo cubierta) y la temperatura diurna de esos días."],
+["HR y B (humedad)","HR es la humedad relativa. B es la sensibilidad a la humedad del método ASAP de la industria farmacéutica (aproximadamente 0–0,10). Úselo solo en productos sensibles a la humedad (polvos, comprimidos, envases abiertos); déjelo desactivado en líquidos cerrados. Γ_H es el factor de este efecto."],
+["Vía de deterioro oculta (Γ_M)","Una segunda reacción de baja Ea, casi invisible a la temperatura de ensayo pero que crece a temperatura ambiente; por ejemplo, la oxidación catalizada por la luz o por metales. Aquí se calcula como un escenario hipotético."],
+["RWSF (factor de estrés del mundo real)","La relación entre la vida útil real observada y la predicción corregida por temperatura y humedad. Recoge todo lo que la fórmula no ve: luz, oxígeno, envase, uso y cambios de fase. Hoy es desconocido, así que vale 1 por defecto; se calibrará por categoría con los datos compartidos."],
+["Relación RWS","t_real = t_ASLT × Γ_T × Γ_H × RWSF. Mantiene la predicción acelerada clásica y la corrige por los factores de estrés reales."],
+["Intervalo del 90 %","El intervalo en el que cae el resultado con un 90 % de probabilidad, teniendo en cuenta la incertidumbre de Ea."]
+]}
+};
+for (const k of Object.keys(GL)) Object.assign(L[k], GL[k]);
+
+const DBTXT = {
+en: { c_btn_send:"Send my data", c_sending:"Sending…", c_sent:"Thank you, your record has been received. Observed RWSF for this pair: {v}",
+  c_fail:"Could not send. Please try again in a moment; your record is shown below.",
+  c_id:"Your record number: {id} (keep it if you want the record corrected or deleted).",
+  priv_db:"What is collected: only the fields of this form and the calculator values above. No name, e-mail address or company name is requested. Purpose: calibrating the RWS model and publishing category-level results. Legal basis: your explicit consent (KVKK Art. 5(1); GDPR Art. 6(1)(a)). Storage: when you press Send, the record is stored in the project's database, hosted in the EU (Supabase, Frankfurt). The database provider keeps technical access logs, which can include IP addresses, for a short time for security; they are not linked to your record. Retention: until the project ends or you withdraw consent. Your rights: access, correction, deletion and withdrawal of consent at any time, through the contact given in the article, quoting your record number." },
+tr: { c_btn_send:"Verimi gönder", c_sending:"Gönderiliyor…", c_sent:"Teşekkürler, kaydınız alındı. Bu çift için gözlenen RWSF: {v}",
+  c_fail:"Gönderilemedi. Lütfen biraz sonra tekrar deneyin; kaydınız aşağıda duruyor.",
+  c_id:"Kayıt numaranız: {id} (düzeltme ya da silme talebi için saklayın).",
+  priv_db:"Toplanan veriler: yalnızca bu formdaki alanlar ve yukarıdaki hesaplayıcı değerleri. Ad, e-posta adresi ya da şirket adı istenmez. Amaç: RWS modelini kalibre etmek ve kategori düzeyindeki sonuçları yayımlamak. Hukuki dayanak: açık rızanız (KVKK md. 5/1; GDPR md. 6(1)(a)). Saklama: Gönder'e bastığınızda kayıt, projenin AB'de (Frankfurt) barındırılan veritabanında (Supabase) saklanır. Veritabanı sağlayıcısı güvenlik amacıyla, IP adresini de içerebilen teknik erişim kayıtlarını kısa bir süre tutar; bu kayıtlar veri kaydınızla ilişkilendirilmez. Saklama süresi: proje bitene ya da rızanızı geri çekene kadar. Haklarınız: makalede verilen iletişim adresi üzerinden, kayıt numaranızı belirterek dilediğiniz zaman erişim, düzeltme, silme ve rızanızı geri çekme." },
+de: { c_btn_send:"Daten senden", c_sending:"Wird gesendet …", c_sent:"Danke, Ihr Datensatz ist eingegangen. Beobachteter RWSF für dieses Paar: {v}",
+  c_fail:"Senden fehlgeschlagen. Bitte versuchen Sie es gleich noch einmal; Ihr Datensatz steht unten.",
+  c_id:"Ihre Datensatznummer: {id} (für Korrektur- oder Löschwünsche aufbewahren).",
+  priv_db:"Erhobene Daten: nur die Felder dieses Formulars und die obigen Rechnerwerte. Name, E-Mail-Adresse oder Firmenname werden nicht abgefragt. Zweck: Kalibrierung des RWS-Modells und Veröffentlichung von Ergebnissen auf Kategorieebene. Rechtsgrundlage: Ihre ausdrückliche Einwilligung (KVKK Art. 5 Abs. 1; DSGVO Art. 6 Abs. 1 lit. a). Speicherung: Wenn Sie auf Senden klicken, wird der Datensatz in der Datenbank des Projekts gespeichert, die in der EU gehostet wird (Supabase, Frankfurt). Der Datenbankanbieter bewahrt aus Sicherheitsgründen kurzzeitig technische Zugriffsprotokolle auf, die IP-Adressen enthalten können; sie werden nicht mit Ihrem Datensatz verknüpft. Speicherdauer: bis zum Projektende oder bis zum Widerruf Ihrer Einwilligung. Ihre Rechte: Auskunft, Berichtigung, Löschung und Widerruf der Einwilligung jederzeit über den im Artikel genannten Kontakt, unter Angabe Ihrer Datensatznummer." },
+fr: { c_btn_send:"Envoyer mes données", c_sending:"Envoi…", c_sent:"Merci, votre enregistrement a bien été reçu. RWSF observé pour cette paire : {v}",
+  c_fail:"Échec de l'envoi. Réessayez dans un instant ; votre enregistrement figure ci-dessous.",
+  c_id:"Numéro de votre enregistrement : {id} (à conserver pour toute demande de correction ou de suppression).",
+  priv_db:"Données collectées : uniquement les champs de ce formulaire et les valeurs du calculateur ci-dessus. Aucun nom, adresse e-mail ou nom d'entreprise n'est demandé. Finalité : calibrer le modèle RWS et publier des résultats par catégorie. Base légale : votre consentement explicite (KVKK art. 5(1) ; RGPD art. 6(1)(a)). Conservation : lorsque vous cliquez sur Envoyer, l'enregistrement est stocké dans la base de données du projet, hébergée dans l'UE (Supabase, Francfort). L'hébergeur conserve brièvement, pour des raisons de sécurité, des journaux techniques d'accès pouvant contenir des adresses IP ; ils ne sont pas reliés à votre enregistrement. Durée : jusqu'à la fin du projet ou au retrait de votre consentement. Vos droits : accès, rectification, effacement et retrait du consentement à tout moment, via le contact indiqué dans l'article, en citant votre numéro d'enregistrement." },
+es: { c_btn_send:"Enviar mis datos", c_sending:"Enviando…", c_sent:"Gracias, hemos recibido su registro. RWSF observado para este par: {v}",
+  c_fail:"No se pudo enviar. Inténtelo de nuevo en un momento; su registro aparece abajo.",
+  c_id:"Número de su registro: {id} (consérvelo para solicitar su corrección o supresión).",
+  priv_db:"Datos recogidos: solo los campos de este formulario y los valores de la calculadora de arriba. No se piden nombres, correos electrónicos ni nombres de empresa. Finalidad: calibrar el modelo RWS y publicar resultados por categoría. Base jurídica: su consentimiento explícito (KVKK art. 5(1); RGPD art. 6(1)(a)). Almacenamiento: al pulsar Enviar, el registro se guarda en la base de datos del proyecto, alojada en la UE (Supabase, Fráncfort). El proveedor de la base de datos conserva brevemente, por seguridad, registros técnicos de acceso que pueden incluir direcciones IP; no se vinculan con su registro. Conservación: hasta el final del proyecto o hasta que retire su consentimiento. Sus derechos: acceso, rectificación, supresión y retirada del consentimiento en cualquier momento, a través del contacto indicado en el artículo, citando su número de registro." }
+};
+for (const k of Object.keys(DBTXT)) Object.assign(L[k], DBTXT[k]);
+
+const RWS_DB = {"url": "https://fwsdsbedlxglijdtujmx.supabase.co", "key": "sb_publishable_1G4I0cE_wtg8V2V_Yovntw_hqWWJtjS"};
+// RWS relation — pure maths, shared by the page and the Node test.
+const RWS = (() => {
+  const R = 8.314462618; // J mol-1 K-1
+  const K = c => c + 273.15;
+  const DAYS_PER_MONTH = 30.4375;
+
+  // Ea (J/mol) from a Q10 measured around the label temperature
+  const eaFromQ10 = (q10, Tl) => R * K(Tl) * K(Tl + 10) * Math.log(q10) / 10;
+
+  // acceleration factor k(Ta)/k(Ts)
+  const af = (Ea, Ts, Ta) => Math.exp(Ea / R * (1 / K(Ts) - 1 / K(Ta)));
+
+  // mean kinetic temperature (°C) of equally spaced readings; stable form relative to a reference
+  function mkt(temps, Ea) {
+    if (!temps.length) return NaN;
+    const ref = temps.reduce((s, t) => s + t, 0) / temps.length;
+    const iref = 1 / K(ref);
+    let s = 0;
+    for (const t of temps) s += Math.exp(-Ea / R * (1 / K(t) - iref));
+    s /= temps.length;
+    return 1 / (iref - R / Ea * Math.log(s)) - 273.15;
+  }
+
+  // one year of hourly temperatures: seasonal + daily sine, plus hot days at the summer peak
+  function profile({ mean, season, daily, hotDays, hotT }) {
+    const n = 8760, out = new Array(n);
+    for (let h = 0; h < n; h++) {
+      out[h] = mean + season * Math.sin(2 * Math.PI * h / n) + daily * Math.sin(2 * Math.PI * h / 24);
+    }
+    const d = Math.max(0, Math.min(365, Math.round(hotDays || 0)));
+    const start = Math.max(0, Math.round(365 / 4 - d / 2));
+    for (let i = 0; i < d; i++) {
+      for (let hr = 8; hr < 20; hr++) {
+        const idx = (start + i) * 24 + hr;
+        if (idx < n && hotT > out[idx]) out[idx] = hotT;
+      }
+    }
+    return out;
+  }
+
+  function storageTemps(st) {
+    if (st.kind === 'const') return [st.T];
+    if (st.kind === 'profile') return profile(st);
+    return st.temps || [];
+  }
+
+  // inp: {mode:'test'|'pred', tDays, Ttest, Tlabel, Ea (J/mol), storage, hum:{on,B,rhTest,rhReal}, hidden:{on,share,Ea2}, rwsf}
+  function compute(inp) {
+    const Ea = inp.Ea;
+    const tASLT = inp.mode === 'test' ? inp.tDays * af(Ea, inp.Tlabel, inp.Ttest) : inp.tDays;
+    const temps = storageTemps(inp.storage);
+    const T_mkt = mkt(temps, Ea);
+    const meanT = temps.reduce((s, t) => s + t, 0) / temps.length;
+    const gT = Math.exp(Ea / R * (1 / K(T_mkt) - 1 / K(inp.Tlabel)));
+    const gH = inp.hum && inp.hum.on ? Math.exp(-inp.hum.B * (inp.hum.rhReal - inp.hum.rhTest)) : 1;
+    let gM = 1;
+    if (inp.hidden && inp.hidden.on && inp.hidden.share > 0 && inp.hidden.share < 1) {
+      const rho = inp.hidden.share / (1 - inp.hidden.share);
+      gM = 1 / (1 + rho * Math.exp((Ea - inp.hidden.Ea2) / R * (1 / K(inp.Tlabel) - 1 / K(inp.Ttest))));
+    }
+    const rwsf = inp.rwsf > 0 ? inp.rwsf : 1;
+    const tRW = tASLT * gT * gH * gM * rwsf;
+    return { tASLT, T_mkt, meanT, gT, gH, gM, rwsf, tRW };
+  }
+
+  // seeded normal draws for a stable 90% band from the Ea uncertainty
+  function band(inp, seKJ, n = 2000) {
+    if (!(seKJ > 0)) return null;
+    let a = 1234567;
+    const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const base = { ...inp };
+    // in 'pred' mode, treat the given shelf life as extrapolated from T_test with the nominal Ea
+    let tTest = inp.mode === 'test' ? inp.tDays : inp.tDays / af(inp.Ea, inp.Tlabel, inp.Ttest);
+    const vals = [];
+    for (let i = 0; i < n; i++) {
+      const z = Math.sqrt(-2 * Math.log(rnd() || 1e-12)) * Math.cos(2 * Math.PI * rnd());
+      const Ea = Math.max(5e3, inp.Ea + z * seKJ * 1e3);
+      vals.push(compute({ ...base, mode: 'test', tDays: tTest, Ea }).tRW);
+    }
+    vals.sort((x, y) => x - y);
+    return [vals[Math.floor(0.05 * n)], vals[Math.floor(0.95 * n)]];
+  }
+
+  return { R, K, DAYS_PER_MONTH, eaFromQ10, af, mkt, profile, compute, band };
+})();
+if (typeof module !== 'undefined') module.exports = RWS;
+
+const $ = id => document.getElementById(id);
+const DB_ON = !!(RWS_DB && RWS_DB.url && RWS_DB.key);
+const DPM = RWS.DAYS_PER_MONTH;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } }
+};
+let lang = 'en';
+const t = (k, vars) => {
+  let s = (L[lang] && L[lang][k] != null) ? L[lang][k] : (L.en[k] != null ? L.en[k] : k);
+  if (vars) for (const [a, b] of Object.entries(vars)) s = String(s).split('{' + a + '}').join(b);
+  return s;
+};
+const num = (x, d) => new Intl.NumberFormat(lang, { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
+const val = id => { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? v : NaN; };
+const radio = name => document.querySelector('input[name="' + name + '"]:checked').value;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+function parseLog(txt) {
+  const out = [];
+  for (const line of String(txt).split(/\r?\n/)) {
+    const m = line.match(/-?\d+(?:[.,]\d+)?/g);
+    if (!m) continue;
+    const v = parseFloat(m[m.length - 1].replace(',', '.'));
+    if (Number.isFinite(v) && v > -60 && v < 120) out.push(v);
+  }
+  return out;
+}
+
+function readInputs() {
+  const mode = radio('mode'), sens = radio('sens'), st = radio('st');
+  const Tlabel = val('Tlabel'), Ttest = val('Ttest');
+  const Ea = sens === 'ea' ? val('ea') * 1000 : RWS.eaFromQ10(val('q10'), Tlabel);
+  let storage;
+  if (st === 'const') storage = { kind: 'const', T: val('Tconst') };
+  else if (st === 'profile') storage = { kind: 'profile', mean: val('pMean'), season: val('pSeason') || 0, daily: val('pDaily') || 0, hotDays: val('pHotD') || 0, hotT: val('pHotT') };
+  else storage = { kind: 'log', temps: parseLog($('logTxt').value) };
+  const inp = {
+    mode, tDays: val('tVal') * parseFloat($('tUnit').value), Ttest, Tlabel, Ea, storage,
+    hum: { on: $('humOn').checked, B: val('B'), rhTest: val('rhT'), rhReal: val('rhR') },
+    hidden: { on: $('hidOn').checked, share: val('hidShare') / 100, Ea2: val('hidEa') * 1000 },
+    rwsf: val('rwsf')
+  };
+  let err = '';
+  const core = [inp.tDays, Ttest, Tlabel, Ea];
+  if (core.some(x => !Number.isFinite(x)) || inp.tDays <= 0 || Ea <= 0) err = ' ';
+  else if (Ttest <= Tlabel) err = t('r_err');
+  else if (st === 'log' && !storage.temps.length) err = t('log_none');
+  else if (st === 'const' && !Number.isFinite(storage.T)) err = ' ';
+  else if (st === 'profile' && !Number.isFinite(storage.mean)) err = ' ';
+  if (inp.hum.on && [inp.hum.B, inp.hum.rhTest, inp.hum.rhReal].some(x => !Number.isFinite(x))) inp.hum.on = false;
+  if (inp.hidden.on && !(inp.hidden.share > 0 && inp.hidden.share < 1 && inp.hidden.Ea2 > 0)) inp.hidden.on = false;
+  if (!(inp.rwsf > 0)) inp.rwsf = 1;
+  return { inp, se: val('eaSe'), err, sens, st };
+}
+
+// in 'pred' mode, treat the given shelf life as extrapolated from T_test with the nominal Ea
+const toTest = inp => inp.mode === 'test' ? inp : { ...inp, mode: 'test', tDays: inp.tDays / RWS.af(inp.Ea, inp.Tlabel, inp.Ttest) };
+
+function shiftStorage(s, dT) {
+  if (s.kind === 'const') return { ...s, T: s.T + dT };
+  if (s.kind === 'profile') return { ...s, mean: s.mean + dT, hotT: s.hotT + dT };
+  return { ...s, temps: s.temps.map(x => x + dT) };
+}
+
+let last = null;
+
+function barRow(label, sub, value, max, final) {
+  const row = el('div', 'bar-row' + (final ? ' final' : ''));
+  const lab = el('div', null, label);
+  if (sub) { lab.appendChild(document.createElement('br')); lab.appendChild(el('span', 'fac', sub)); }
+  const tr = el('div', 'track'); const f = el('div', 'fill'); f.style.width = Math.max(0.5, 100 * value / max) + '%'; tr.appendChild(f);
+  row.append(lab, tr, el('div', 'v', num(value / DPM, 1)));
+  return row;
+}
+
+function render() {
+  const sens = radio('sens'), st = radio('st'), mode = radio('mode');
+  $('tLabel').textContent = t(mode === 'test' ? 't_val_test' : 't_val_pred');
+  $('eaBox').hidden = sens !== 'ea'; $('q10Box').hidden = sens !== 'q10';
+  $('stConst').hidden = st !== 'const'; $('stProf').hidden = st !== 'profile'; $('stLog').hidden = st !== 'log';
+  $('humBox').hidden = !$('humOn').checked; $('hidBox').hidden = !$('hidOn').checked;
+  const q = RWS.eaFromQ10(val('q10'), val('Tlabel'));
+  $('q10Ea').textContent = Number.isFinite(q) && q > 0 ? t('ea_from_q10', { v: num(q / 1000, 1) }) : '';
+  if (st === 'log') {
+    const temps = parseLog($('logTxt').value);
+    $('logInfo').textContent = temps.length ? t('log_n', { n: temps.length, m: num(temps.reduce((a, b) => a + b, 0) / temps.length, 1) }) : t('log_none');
+  }
+  renderGates();
+  const { inp, se, err } = readInputs();
+  const bridge = $('bridge'), tor = $('tornado');
+  bridge.replaceChildren(); tor.replaceChildren();
+  $('rErr').hidden = !err.trim(); $('rErr').textContent = err.trim();
+  if (err) { $('howList').replaceChildren(); last = null; $('rNum').textContent = '–'; $('rUnit').textContent = ''; $('rDays').textContent = ''; $('rBand').textContent = ''; $('mktLine').textContent = ''; return; }
+  const r = RWS.compute(inp); last = { r, inp, se };
+  $('rNum').textContent = num(r.tRW / DPM, 1); $('rUnit').textContent = t('months');
+  $('rDays').textContent = t('r_days', { d: num(r.tRW, 0) });
+  const b = RWS.band(toTest(inp), se, 1500);
+  $('rBand').textContent = b ? t('r_band', { a: num(b[0] / DPM, 1), b: num(b[1] / DPM, 1) }) : '';
+
+  const steps = [[t('br_aslt'), null, r.tASLT]];
+  let v = r.tASLT * r.gT; steps.push([t('br_T'), '× ' + num(r.gT, 3), v]);
+  if (inp.hum.on) { v *= r.gH; steps.push([t('br_H'), '× ' + num(r.gH, 3), v]); }
+  if (inp.hidden.on) { v *= r.gM; steps.push([t('br_M'), '× ' + num(r.gM, 3), v]); }
+  if (r.rwsf !== 1) { v *= r.rwsf; steps.push([t('br_R'), '× ' + num(r.rwsf, 2), v]); }
+  const max = Math.max(...steps.map(s => s[2]), r.tRW);
+  for (const s of steps) bridge.appendChild(barRow(s[0], s[1], s[2], max, false));
+  bridge.appendChild(barRow(t('br_real'), null, r.tRW, max, true));
+  $('mktLine').textContent = t('mkt', { t: num(r.T_mkt, 1), m: num(r.meanT, 1) });
+  renderHow(r, inp);
+
+  // what moves the result most
+  const base = toTest(inp), run = x => RWS.compute(x).tRW;
+  const d = se > 0 ? se : 10, drivers = [];
+  drivers.push([t('tor_ea', { d: num(d, 0) }), run({ ...base, Ea: Math.max(5e3, base.Ea - d * 1e3) }), run({ ...base, Ea: base.Ea + d * 1e3 })]);
+  drivers.push([t('tor_mean'), run({ ...base, storage: shiftStorage(base.storage, 2) }), run({ ...base, storage: shiftStorage(base.storage, -2) })]);
+  if (base.storage.kind === 'profile') drivers.push([t('tor_daily'), run({ ...base, storage: { ...base.storage, daily: base.storage.daily + 3 } }), run({ ...base, storage: { ...base.storage, daily: Math.max(0, base.storage.daily - 3) } })]);
+  if (inp.hum.on) drivers.push([t('tor_rh'), run({ ...base, hum: { ...base.hum, rhReal: base.hum.rhReal + 10 } }), run({ ...base, hum: { ...base.hum, rhReal: Math.max(0, base.hum.rhReal - 10) } })]);
+  if (inp.hidden.on) drivers.push([t('tor_hid'), run({ ...base, hidden: { ...base.hidden, share: Math.min(0.95, base.hidden.share * 2) } }), run({ ...base, hidden: { ...base.hidden, on: false } })]);
+  const lows = drivers.map(x => Math.min(x[1], x[2])), highs = drivers.map(x => Math.max(x[1], x[2]));
+  const lo = Math.min(...lows, r.tRW), hi = Math.max(...highs, r.tRW), span = (hi - lo) || 1;
+  drivers.map((x, i) => [x[0], lows[i], highs[i]]).sort((a, c) => (c[2] - c[1]) - (a[2] - a[1])).forEach(([lab, a, c]) => {
+    const row = el('div', 'bar-row'); const tr = el('div', 'track');
+    const sp = el('div', 'span'); sp.style.left = (100 * (a - lo) / span) + '%'; sp.style.width = Math.max(0.8, 100 * (c - a) / span) + '%';
+    const mid = el('div', 'mid'); mid.style.left = (100 * (r.tRW - lo) / span) + '%';
+    tr.append(sp, mid);
+    row.append(el('div', null, lab), tr, el('div', 'v', num(a / DPM, 1) + '–' + num(c / DPM, 1)));
+    tor.appendChild(row);
+  });
+  saveForm();
+}
+
+const fmtT = x => num(x, Number.isInteger(x) ? 0 : 1);
+function renderHow(r, inp) {
+  const list = $('howList'), items = [];
+  if (inp.mode === 'test') {
+    const opt = $('tUnit').selectedOptions[0];
+    items.push(t('how_1_test', { t: fmtT(val('tVal')), u: t(opt ? opt.dataset.i : 'u_d'), Tt: fmtT(inp.Ttest), af: num(RWS.af(inp.Ea, inp.Tlabel, inp.Ttest), 2), m: num(r.tASLT / DPM, 1), Tl: fmtT(inp.Tlabel) }));
+  } else items.push(t('how_1_pred', { m: num(r.tASLT / DPM, 1), Tl: fmtT(inp.Tlabel) }));
+  items.push(t(r.gT <= 1 ? 'how_2s' : 'how_2l', { mkt: num(r.T_mkt, 1), p: num(Math.abs(1 - r.gT) * 100, 0), g: num(r.gT, 3) }));
+  if (inp.hum.on) items.push(t('how_h', { r: fmtT(inp.hum.rhReal), rt: fmtT(inp.hum.rhTest), g: num(r.gH, 3) }));
+  if (inp.hidden.on) items.push(t('how_m', { g: num(r.gM, 3) }));
+  items.push(t('how_r', { g: num(r.rwsf, 2) }));
+  list.replaceChildren(...items.map(s => el('li', null, s)));
+  const res = el('li', 'res', t('how_res', { m: num(r.tRW / DPM, 1) })); list.appendChild(res);
+}
+function renderGlossary() {
+  const dl = $('glList'); dl.replaceChildren();
+  for (const [term, def] of ((L[lang] && L[lang].gl) || L.en.gl)) { dl.appendChild(el('dt', null, term)); dl.appendChild(el('dd', null, def)); }
+}
+
+function renderGates() {
+  const open = ['g1', 'g2', 'g3'].filter(id => !$(id).checked).length;
+  const g = $('gStat');
+  g.textContent = open ? t('g_open', { n: open }) : t('g_ok');
+  g.className = 'gstat' + (open ? ' open' : '');
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t('app_title');
+  for (const e of document.querySelectorAll('[data-i]')) e.textContent = t(e.dataset.i);
+  if (DB_ON) { $('privTxt').textContent = t('priv_db'); $('cBtn').textContent = t('c_btn_send'); $('cSendNote').hidden = true; }
+  const cat = $('cat'), cur = cat.value || CAT_KEYS[5];
+  cat.replaceChildren();
+  const names = (L[lang] && L[lang].cats) || L.en.cats;
+  CAT_KEYS.forEach((k, i) => { const o = el('option', null, names[i]); o.value = k; cat.appendChild(o); });
+  cat.value = cur;
+  $('lang').value = lang;
+  renderGlossary();
+  render();
+}
+
+function saveForm() {
+  const data = {};
+  for (const e of $('form').querySelectorAll('input,select,textarea')) {
+    if (e.type === 'radio') { if (e.checked) data['r:' + e.name] = e.value; }
+    else if (e.type === 'checkbox') data[e.id] = e.checked;
+    else if (e.id) data[e.id] = e.value;
+  }
+  store.set('rws-form', JSON.stringify(data));
+}
+function loadForm() {
+  let data = null;
+  try { data = JSON.parse(store.get('rws-form') || 'null'); } catch (e) { data = null; }
+  if (!data) return;
+  for (const e of $('form').querySelectorAll('input,select,textarea')) {
+    if (e.type === 'radio') { if (data['r:' + e.name] != null) e.checked = data['r:' + e.name] === e.value; }
+    else if (e.type === 'checkbox') { if (e.id in data) e.checked = !!data[e.id]; }
+    else if (e.id && data[e.id] != null && e.id !== 'cat') e.value = data[e.id];
+  }
+  if (data.cat) $('cat').dataset.saved = data.cat;
+}
+
+// contribution record
+const csvCell = x => { const s = String(x == null ? '' : x); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+let csvText = '';
+function prepare() {
+  const err = $('cErr'); err.hidden = true;
+  if (!$('c1').checked || !$('c2').checked) { err.textContent = t('c_need'); err.hidden = false; return; }
+  const obs = val('cObs') * parseFloat($('cObsUnit').value);
+  if (!(obs > 0)) { err.textContent = t('c_obs_need'); err.hidden = false; return; }
+  if (!last) { err.textContent = $('rErr').textContent || t('r_err'); err.hidden = false; return; }
+  const { r, inp, se } = last, s = inp.storage;
+  const sParams = s.kind === 'const' ? 'T=' + s.T : s.kind === 'profile'
+    ? 'mean=' + s.mean + ';season=' + s.season + ';daily=' + s.daily + ';hot_days=' + s.hotDays + ';hot_T=' + s.hotT
+    : 'n=' + s.temps.length;
+  const rwsfObs = obs / (r.tASLT * r.gT * r.gH);
+  const rec = [
+    ['record_version', 'RWS-1'], ['record_date', new Date().toISOString().slice(0, 10)], ['language', lang],
+    ['category', $('cat').value], ['quality_index_limit', $('cQ').value], ['test_temps_C', $('cTemps').value],
+    ['input_mode', inp.mode], ['t_input_days', inp.tDays.toFixed(2)], ['T_test_C', inp.Ttest], ['T_label_C', inp.Tlabel],
+    ['temp_sensitivity', radio('sens') === 'ea' ? 'Ea' : 'Q10=' + $('q10').value], ['Ea_kJ_mol', (inp.Ea / 1000).toFixed(2)], ['Ea_se_kJ_mol', Number.isFinite(se) ? se : ''],
+    ['storage_kind', s.kind], ['storage_params', sParams], ['T_mkt_C', r.T_mkt.toFixed(2)],
+    ['humidity_B', inp.hum.on ? inp.hum.B : ''], ['RH_test', inp.hum.on ? inp.hum.rhTest : ''], ['RH_real', inp.hum.on ? inp.hum.rhReal : ''],
+    ['t_aslt_days', r.tASLT.toFixed(1)], ['gamma_T', r.gT.toFixed(4)], ['gamma_H', r.gH.toFixed(4)],
+    ['t_obs_days', obs.toFixed(1)], ['RWSF_observed', rwsfObs.toFixed(4)],
+    ['storage_conditions', $('cStore').value], ['packaging', $('cPack').value], ['notes', $('cNotes').value],
+    ['consent', 'no_personal_data=yes;explicit_consent=yes']
+  ];
+  csvText = rec.map(x => x[0]).join(',') + '\n' + rec.map(x => csvCell(x[1])).join(',') + '\n';
+  $('cRwsf').textContent = t('c_rwsf_obs', { v: num(rwsfObs, 2) });
+  $('cCsv').textContent = csvText;
+  $('cOk').hidden = true; $('cId').hidden = true;
+  if (!DB_ON) { $('cOut').hidden = false; return; }
+  if ($('cWeb').value) { $('cOk').textContent = t('c_sent', { v: num(rwsfObs, 2) }); $('cOk').hidden = false; return; }
+  const nOrNull = x => (Number.isFinite(x) ? x : null), txt = id => ($(id).value.trim() || null);
+  const id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : null;
+  const body = {
+    record_version: 'RWS-1', language: lang, category: $('cat').value, quality_index_limit: txt('cQ'), test_temps_c: txt('cTemps'),
+    input_mode: inp.mode, t_input_days: +inp.tDays.toFixed(2), t_test_c: inp.Ttest, t_label_c: inp.Tlabel,
+    temp_sensitivity: radio('sens') === 'ea' ? 'Ea' : 'Q10=' + $('q10').value, ea_kj_mol: +(inp.Ea / 1000).toFixed(2), ea_se_kj_mol: nOrNull(se),
+    storage_kind: s.kind, storage_params: sParams, t_mkt_c: +r.T_mkt.toFixed(2),
+    humidity_b: inp.hum.on ? inp.hum.B : null, rh_test: inp.hum.on ? inp.hum.rhTest : null, rh_real: inp.hum.on ? inp.hum.rhReal : null,
+    t_aslt_days: +r.tASLT.toFixed(1), gamma_t: +r.gT.toFixed(4), gamma_h: +r.gH.toFixed(4), t_obs_days: +obs.toFixed(1), rwsf_observed: +rwsfObs.toFixed(4),
+    storage_conditions: txt('cStore'), packaging: txt('cPack'), notes: txt('cNotes'),
+    consent_no_personal_data: true, consent_explicit: true
+  };
+  if (id) body.id = id;
+  const btn = $('cBtn'); btn.disabled = true; btn.textContent = t('c_sending');
+  fetch(RWS_DB.url.replace(/\/$/, '') + '/rest/v1/rws_submissions', {
+    method: 'POST', headers: { apikey: RWS_DB.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(body)
+  }).then(res => {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    $('cOk').textContent = t('c_sent', { v: num(rwsfObs, 2) }); $('cOk').hidden = false;
+    if (id) { $('cId').textContent = t('c_id', { id }); $('cId').hidden = false; }
+    $('cOut').hidden = true; $('cObs').value = '';
+  }).catch(() => {
+    err.textContent = t('c_fail'); err.hidden = false; $('cOut').hidden = false;
+  }).finally(() => { btn.disabled = false; btn.textContent = t('c_btn_send'); });
+}
+
+let downloads = null;
+
+// wiring
+const langSel = $('lang');
+for (const [code, name] of LANGS) { const o = el('option', null, name); o.value = code; langSel.appendChild(o); }
+const pick = $('pickBtns');
+for (const [code, name] of LANGS) {
+  const b = el('button', null, name); b.type = 'button';
+  b.addEventListener('click', () => { lang = code; store.set('rws-lang', code); $('picker').hidden = true; applyLang(); });
+  pick.appendChild(b);
+}
+langSel.addEventListener('change', () => { lang = langSel.value; store.set('rws-lang', lang); applyLang(); });
+$('form').addEventListener('input', render);
+$('form').addEventListener('change', render);
+$('form').addEventListener('submit', e => e.preventDefault());
+for (const id of ['g1', 'g2', 'g3']) $(id).addEventListener('change', renderGates);
+$('cBtn').addEventListener('click', prepare);
+$('cCopy').addEventListener('click', () => {
+  const btn = $('cCopy');
+  const done = () => { btn.textContent = t('c_copied'); setTimeout(() => { btn.textContent = t('c_copy'); }, 1800); };
+  const fallback = () => { const range = document.createRange(); range.selectNodeContents($('cCsv')); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range); };
+  try { navigator.clipboard.writeText(csvText).then(done, fallback); } catch (e) { fallback(); }
+});
+$('cDl').addEventListener('click', () => {
+  if (!downloads) return;
+  const name = 'rws-record-' + new Date().toISOString().slice(0, 10) + '.csv';
+  Promise.resolve().then(() => downloads.save({ filename: name, data: csvText }))
+    .catch(() => downloads.save({ filename: name, data: new Blob([csvText], { type: 'text/csv' }) }))
+    .catch(() => { /* viewer declined or unavailable */ });
+});
+try {
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('downloads').then(d => { downloads = d; $('cDl').hidden = !d; }, () => { /* no downloads */ });
+  }
+} catch (e) { /* no capability layer */ }
+
+const savedLang = store.get('rws-lang');
+const guess = (navigator.language || 'en').slice(0, 2).toLowerCase();
+lang = savedLang && L[savedLang] ? savedLang : (L[guess] ? guess : 'en');
+loadForm();
+applyLang();
+if ($('cat').dataset.saved) { $('cat').value = $('cat').dataset.saved; }
+if (!savedLang) $('picker').hidden = false;
+
+}
+</script>
+</body>
+</html>
